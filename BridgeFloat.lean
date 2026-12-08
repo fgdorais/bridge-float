@@ -4,6 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import BridgeFloat.Float
+public import BridgeFloat.Float32
+public import BridgeFloat.Model.Pack
+public import BridgeFloat.Model.Round
+public import BridgeFloat.Real.Ops
+public import BridgeFloat.Real.Round
+public import BridgeFloat.Real.StandardModel
+
 /-!
 # Bridge from `Float` to the reals
 
@@ -11,3 +19,4 @@ Relates Lean core's logical model of `Float` and `Float32` (`Float.Model`, `Floa
 Mathlib's real numbers: the real value of a finite float, and the rounding error of each
 arithmetic operation.
 -/
+
