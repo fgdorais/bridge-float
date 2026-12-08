@@ -1068,5 +1068,13 @@ theorem abs_div_sub_le (z w : ComplexFloat) (hz : z.isFinite) (hw : w.isFinite)
     rw [add_comm |z.im.toReal|] at hm
     exact hm
 
+/-- The absolute value `z.abs` (computed by `Float.hypot`) is within `2 u` of `|z|`, up to the
+underflow term `2 ^ (-1074)`, whenever it is finite. Here `u = 2 ^ (-53)`. -/
+theorem abs_toReal_abs_sub_le (z : ComplexFloat) (hz : z.isFinite) (h : z.abs.isFinite) :
+    |z.abs.toReal - √(Complex.normSq z.toComplex)| ≤
+      2 * (2 ^ (-53 : Int) * √(Complex.normSq z.toComplex)) + 2 ^ (-1074 : Int) := by
+  have hz' := (isFinite_iff z).1 hz
+  rw [Complex.normSq_apply, toComplex_re, toComplex_im]
+  exact Float.abs_hypot_sub_le hz'.1 hz'.2 h
 
 end ComplexFloat
