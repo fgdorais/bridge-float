@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import BridgeFloat.Real.DivSqrt
-public import BridgeFloat.Real.Exact
+public import BridgeFloat.Real.Compare
 public import Batteries.Data.Float.Lemmas.Order
 public import BridgeFloat.Real.StandardModel
 
@@ -29,6 +29,8 @@ Some operations are exact: negation and absolute value; multiplication by a powe
 when `k ≥ 0` or the result is at least `2 ^ (-@NORM@)`, the smallest normal number; and
 `fma x y (-(x * y))`, which is the rounding error `x * y - fl(x * y)` when
 `|x * y| ≥ 2 ^ (-@MULERR@)`.
+
+On finite floats, `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values.
 -/
 
 public section
@@ -280,5 +282,77 @@ theorem toReal_fma_neg_mul {x y : @T@} (h : (@T@.fma x y (-(x * y))).isFinite)
   simp only [toReal, hp, unpack_pack_of_isFinite _ _ hc h]
   exact toReal_fma_of_representable .@FMT@ _ _ _ (canonical_toModel_unpack x)
     (canonical_toModel_unpack y) hx hy hz hr
+
+/-- The models of finite floats compare like their real values. -/
+theorem compare_toModel_unpack {x y : @T@} (hx : x.isFinite) (hy : y.isFinite) :
+    x.toModel.unpack.compare y.toModel.unpack = some (compare x.toReal y.toReal) :=
+  compare_eq_compare_toReal .@FMT@ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy
+
+/-- On finite floats, `<` is the order of the real values. -/
+theorem lt_iff_toReal_lt {x y : @T@} (hx : x.isFinite) (hy : y.isFinite) :
+    x < y ↔ x.toReal < y.toReal := by
+  show x.toModel.unpack.lt y.toModel.unpack = true ↔ _
+  simp only [UnpackedFloat.lt, compare_toModel_unpack hx hy, beq_iff_eq, Option.some.injEq,
+    compare_lt_iff_lt]
+
+/-- On finite floats, `≤` is the order of the real values. -/
+theorem le_iff_toReal_le {x y : @T@} (hx : x.isFinite) (hy : y.isFinite) :
+    x ≤ y ↔ x.toReal ≤ y.toReal := by
+  show x.toModel.unpack.le y.toModel.unpack = true ↔ _
+  rw [le_eq_decide_toReal_le .@FMT@ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy, decide_eq_true_iff]; rfl
+
+/-- On finite floats, `==` is equality of the real values (so `+0 == -0`). -/
+theorem beq_iff_toReal_eq {x y : @T@} (hx : x.isFinite) (hy : y.isFinite) :
+    (x == y) = true ↔ x.toReal = y.toReal := by
+  show x.toModel.unpack.beq y.toModel.unpack = true ↔ _
+  simp only [UnpackedFloat.beq, compare_toModel_unpack hx hy, beq_iff_eq, Option.some.injEq,
+    compare_eq_iff_eq]
+
+/-- The value of `0` is `0`. -/
+theorem toReal_zero : (0 : @T@).toReal = 0 := by
+  show UnpackedFloat.toReal (.zero .positive) = 0
+  rfl
+
+/-- `0` is finite. -/
+theorem isFinite_zero : (0 : @T@).isFinite = true := by
+  show UnpackedFloat.isFinite (.zero .positive) = true
+  rfl
+
+/-- A finite float is `== 0` exactly when its value is `0`. -/
+theorem beq_zero_iff {x : @T@} (hx : x.isFinite) : (x == 0) = true ↔ x.toReal = 0 := by
+  rw [beq_iff_toReal_eq hx isFinite_zero, toReal_zero]
+
+/-- A float is finite exactly when it is neither `NaN` nor infinite. -/
+theorem isFinite_iff (x : @T@) : x.isFinite = true ↔ x.isNaN = false ∧ x.isInf = false := by
+  show x.toModel.unpack.isFinite = true ↔
+    x.toModel.unpack.isNaN = false ∧ x.toModel.unpack.isInf = false
+  cases x.toModel.unpack <;>
+    simp [UnpackedFloat.isFinite, UnpackedFloat.isNaN, UnpackedFloat.isInf]
+
+/-- On finite floats, `maximum` is the maximum of the real values. -/
+theorem toReal_maximum {x y : @T@} (hx : x.isFinite) (hy : y.isFinite) :
+    (x.maximum y).toReal = max x.toReal y.toReal := by
+  have h : (x.maximum y).toModel.unpack = x.toModel.unpack.maximum y.toModel.unpack := by
+    show (@T@.Model.pack (x.toModel.unpack.maximum y.toModel.unpack)).unpack = _
+    rcases maximum_eq_or x.toModel.unpack y.toModel.unpack with h | h <;> rw [h]
+    · exact @T@.Model.unpack_pack_unpack _
+    · exact @T@.Model.unpack_pack_unpack _
+  simp only [toReal, h]
+  exact UnpackedFloat.toReal_maximum .@FMT@ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy
+
+/-- On finite floats, `minimum` is the minimum of the real values. -/
+theorem toReal_minimum {x y : @T@} (hx : x.isFinite) (hy : y.isFinite) :
+    (x.minimum y).toReal = min x.toReal y.toReal := by
+  have h : (x.minimum y).toModel.unpack = x.toModel.unpack.minimum y.toModel.unpack := by
+    show (@T@.Model.pack (x.toModel.unpack.minimum y.toModel.unpack)).unpack = _
+    rcases minimum_eq_or x.toModel.unpack y.toModel.unpack with h | h <;> rw [h]
+    · exact @T@.Model.unpack_pack_unpack _
+    · exact @T@.Model.unpack_pack_unpack _
+  simp only [toReal, h]
+  exact UnpackedFloat.toReal_minimum .@FMT@ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy
 
 end @T@
