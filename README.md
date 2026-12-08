@@ -7,9 +7,16 @@ Lean core defines `Float` in Lean's logic by a model of IEEE 754 binary64
 models. This library proves, from the models themselves:
 
 - `toReal`, the real value of a finite float;
-- that a non-finite operand gives a non-finite result for `+`, `-` and `*`;
-- the standard model of floating-point arithmetic: for a finite result,
-  `fl(a ∘ b) = (a ∘ b) (1 + δ) + ε` with `|δ| ≤ u`, `|ε| ≤ η` and `δ ε = 0`.
+- that a non-finite operand gives a non-finite result for `+`, `-`, `*`, `/`, `sqrt` and `fma`;
+- the standard model of floating-point arithmetic for these operations: for a finite result,
+  `fl(a ∘ b) = (a ∘ b) (1 + δ) + ε` with `|δ| ≤ u`, `|ε| ≤ η` and `δ ε = 0`;
+- exact operations: negation, absolute value, scaling by a power of two without underflow, and
+  the error-free product `fma a b (-(a * b)) = a * b - fl(a * b)`;
+- that `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values on finite floats.
+
+`BridgeFloat/Float.lean` and `BridgeFloat/Float32.lean` are generated from
+`scripts/Float.lean.in` by `python3 scripts/generate.py`; edit the template, not the generated
+files.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 

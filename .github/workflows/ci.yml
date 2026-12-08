@@ -15,6 +15,9 @@ jobs:
       - name: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: check generated files
+        run: python3 scripts/generate.py --check
+
       # `auto-config` would also run `lake test` and `lake lint`, which this package doesn't
       # define; Mathlib's cache comes from `use-mathlib-cache`.
       - name: build
