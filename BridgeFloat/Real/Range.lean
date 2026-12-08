@@ -88,6 +88,18 @@ theorem isFinite_mul {spec : Format} {a b : UnpackedFloat} (ha : a.isFinite) (hb
     (mul spec a b).isFinite := by
   cases a <;> cases b <;> first | exact isFinite_roundWithAccuracy .. | simp_all [isFinite, mul]
 
+/-- Normalizing always gives a finite float. -/
+theorem isFinite_normalize (spec : Format) (m e : Int) (z : Sign) :
+    (normalize spec m e z).isFinite := by
+  unfold normalize round
+  split <;> first | exact isFinite_roundWithAccuracy .. | rfl
+
+/-- The unpacked sum of finite floats is finite. -/
+theorem isFinite_add {spec : Format} {a b : UnpackedFloat} (ha : a.isFinite) (hb : b.isFinite) :
+    (add spec a b).isFinite := by
+  cases a <;> cases b <;>
+    first | exact isFinite_normalize .. | (simp only [add]; split <;> rfl) | simp_all [isFinite, add]
+
 /-- A canonical float below `2 ^ 2 ^ (exponentBits - 1)` survives packing and unpacking. -/
 theorem isFinite_unpack_pack_of_lt {spec : Format} {r : UnpackedFloat} (hc : Canonical spec r)
     (hf : r.isFinite) {E : Int} (hE : ((2 ^ (spec.exponentBits - 1) : Nat) : Int) = E)

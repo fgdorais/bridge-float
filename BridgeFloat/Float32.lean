@@ -452,6 +452,43 @@ theorem isFinite_mul_of_abs_le {x y : Float32} (hx : x.isFinite) (hy : y.isFinit
       _ ≤ 2 ^ (127 : Int) + 2 ^ (127 : Int) / 2 := add_le_add h (herr.trans hη)
       _ < _ := by generalize (2 : ℝ) ^ (127 : Int) = T at hT0 ⊢; linarith
 
+/-- A sum of finite floats that is at most `2 ^ 127` in absolute value does not overflow. -/
+theorem isFinite_add_of_abs_le {x y : Float32} (hx : x.isFinite) (hy : y.isFinite)
+    (h : |x.toReal + y.toReal| ≤ 2 ^ (127 : Int)) : (x + y).isFinite := by
+  have hp : (x + y).toModel.unpack = UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
+      (UnpackedFloat.add .binary32 x.toModel.unpack y.toModel.unpack)) := toModel_unpack_pack _
+  change x.toModel.unpack.isFinite at hx
+  change y.toModel.unpack.isFinite at hy
+  change (x + y).toModel.unpack.isFinite
+  rw [toReal_eq_toReal_unpack, toReal_eq_toReal_unpack] at h
+  have hf := isFinite_add (spec := .binary32) hx hy
+  obtain ⟨-, -, hc, herr⟩ := add_error .binary32 _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hf
+  rw [hp]
+  refine isFinite_unpack_pack_of_lt hc hf (E := 128) (by norm_num) ?_
+  have h₁ : |(UnpackedFloat.add .binary32 x.toModel.unpack y.toModel.unpack).toReal| ≤
+      |x.toModel.unpack.toReal + y.toModel.unpack.toReal| +
+        |(UnpackedFloat.add .binary32 x.toModel.unpack y.toModel.unpack).toReal -
+          (x.toModel.unpack.toReal + y.toModel.unpack.toReal)| := by
+    have := abs_add_le (x.toModel.unpack.toReal + y.toModel.unpack.toReal)
+      ((UnpackedFloat.add .binary32 x.toModel.unpack y.toModel.unpack).toReal -
+          (x.toModel.unpack.toReal + y.toModel.unpack.toReal))
+    rwa [add_sub_cancel] at this
+  have hT : (2 : ℝ) ^ (128 : Int) = 2 * 2 ^ (127 : Int) := by
+    rw [show (128 : Int) = 1 + 127 by norm_num, zpow_add₀ two_ne_zero]; norm_num
+  have hT0 : (0 : ℝ) < 2 ^ (127 : Int) := by positivity
+  have hu : (2 : ℝ) ^ (-(Format.binary32.mantissaBits : Int)) ≤ 1 / 2 := by
+    rw [show (1 / 2 : ℝ) = 2 ^ (-1 : Int) by norm_num]
+    exact zpow_le_zpow_right₀ (by norm_num) (by decide)
+  have hp0 := abs_nonneg (x.toModel.unpack.toReal + y.toModel.unpack.toReal)
+  rw [hT]
+  have : (2 : ℝ) ^ (-(Format.binary32.mantissaBits : Int)) *
+      |x.toModel.unpack.toReal + y.toModel.unpack.toReal| ≤ 1 / 2 * 2 ^ (127 : Int) :=
+    mul_le_mul hu h hp0 (by norm_num)
+  calc _ ≤ _ := h₁
+    _ ≤ 2 ^ (127 : Int) + 1 / 2 * 2 ^ (127 : Int) := add_le_add h (herr.trans this)
+    _ < _ := by generalize (2 : ℝ) ^ (127 : Int) = T at hT0 ⊢; linarith
+
 /-- An `fma` is exact when its exact value is representable. -/
 theorem toReal_fma_of_representable {x y z : Float32} (h : (Float32.fma x y z).isFinite)
     (hr : Representable .binary32 (x.toReal * y.toReal + z.toReal)) :

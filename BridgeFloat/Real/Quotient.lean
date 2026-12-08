@@ -75,4 +75,49 @@ theorem abs_sub_le_of_near {x Y X α ε F : ℝ} (hα : 0 ≤ α) (hx : |x - Y| 
   have := mul_le_mul_of_nonneg_left h₁ hα
   nlinarith
 
+/-- The error chain of a scaled quotient: a numerator with relative error `2 u + u ^ 2` up to
+`K + e`, a denominator with relative error `2 u + 2 u ^ 2`, and a final rounding with relative
+error `2 u + u ^ 2` up to `ε`, give relative error `7 u` up to `2 (K + e) / Q * t + ε`. -/
+theorem abs_quot_chain {x n q N Q t u K ε : ℝ} (hu0 : 0 ≤ u) (hu : u ≤ 1 / 32) (hQ : 0 < Q)
+    (ht : 0 < t) (hK : 0 ≤ K) (hn : |n - N| ≤ (2 * u + u ^ 2) * |N| + K)
+    (hq : |q - Q| ≤ (2 * u + 2 * u ^ 2) * Q)
+    (hx : |x - n / q * t| ≤ (2 * u + u ^ 2) * |n / q * t| + ε) :
+    |x - N / Q * t| ≤ 7 * u * |N / Q * t| + 2 * (K / Q * t) + ε := by
+  have hγ : 2 * u + 2 * u ^ 2 < 1 := by nlinarith
+  have hG : 0 < 1 - (2 * u + 2 * u ^ 2) := by linarith
+  have h1 := abs_div_sub_div_le hQ hγ hn hq
+  set X := N / Q * t with hX
+  set W := K / Q * t with hW
+  have hW0 : 0 ≤ W := by positivity
+  have hXa : |X| = |N| / Q * t := by rw [hX, abs_mul, abs_div, abs_of_pos hQ, abs_of_pos ht]
+  -- the error of the exact-rounding quotient
+  have hF : |n / q * t - X| * (1 - (2 * u + 2 * u ^ 2)) ≤ (4 * u + 3 * u ^ 2) * |X| + W := by
+    rw [hX, ← sub_mul, abs_mul, abs_of_pos ht]
+    have h1' := mul_le_mul_of_nonneg_right h1 ht.le
+    rw [div_mul_eq_mul_div, le_div_iff₀ (mul_pos hG hQ)] at h1'
+    rw [hXa, hW]
+    have e1 : (4 * u + 3 * u ^ 2) * (|N| / Q * t) + K / Q * t =
+        ((2 * u + u ^ 2) * |N| + K + (2 * u + 2 * u ^ 2) * |N|) * t / Q := by
+      field_simp; ring
+    rw [e1, le_div_iff₀ hQ]
+    calc |n / q - N / Q| * t * (1 - (2 * u + 2 * u ^ 2)) * Q
+        = |n / q - N / Q| * t * ((1 - (2 * u + 2 * u ^ 2)) * Q) := by ring
+      _ ≤ _ := h1'
+  have hα : 0 ≤ 2 * u + u ^ 2 := by positivity
+  have h2 := abs_sub_le_of_near hα hx (le_refl |n / q * t - X|)
+  -- `(1 + α) F ≤ (7 u - α) |X| + 2 W`
+  have h3 : (1 + (2 * u + u ^ 2)) * |n / q * t - X| ≤ (5 * u - u ^ 2) * |X| + 2 * W := by
+    refine le_of_mul_le_mul_right ?_ hG
+    have hp : 0 ≤ u * (1 - 22 * u - 18 * u ^ 2 - u ^ 3) := by
+      apply mul_nonneg hu0; nlinarith
+    have hXn := abs_nonneg X
+    calc (1 + (2 * u + u ^ 2)) * |n / q * t - X| * (1 - (2 * u + 2 * u ^ 2))
+        = (1 + (2 * u + u ^ 2)) * (|n / q * t - X| * (1 - (2 * u + 2 * u ^ 2))) := by ring
+      _ ≤ (1 + (2 * u + u ^ 2)) * ((4 * u + 3 * u ^ 2) * |X| + W) :=
+          mul_le_mul_of_nonneg_left hF (by positivity)
+      _ ≤ ((5 * u - u ^ 2) * |X| + 2 * W) * (1 - (2 * u + 2 * u ^ 2)) := by
+          nlinarith [mul_nonneg hp hXn, mul_nonneg hW0 hu0, mul_nonneg hW0 (sq_nonneg u)]
+  linarith
+
+
 end BridgeFloat
