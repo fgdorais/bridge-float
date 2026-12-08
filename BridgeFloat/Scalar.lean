@@ -677,4 +677,19 @@ theorem exponent?_eq_none_iff {x : Float} :
       · exact absurd hx h
       · rw [h, abs_zero] at hl; exact absurd hl (not_le.2 (zpow_pos (by norm_num) _))
 
+/-- `ldexp x n` is within `2 ^ (-1074)` of `x * 2 ^ n`. -/
+theorem abs_toReal_ldexp_sub_le' {x : Float} {n : Int} (h : (ldexp x n).isFinite) :
+    |(ldexp x n).toReal - x.toReal * 2 ^ n| ≤ 2 ^ (-1074 : Int) := by
+  by_cases hex : 0 ≤ n ∨ 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ n|
+  · rw [toReal_ldexp h hex, sub_self, abs_zero]; positivity
+  have hX : |x.toReal * 2 ^ n| < 2 ^ (-1022 : Int) := lt_of_not_ge (not_or.1 hex).2
+  rcases abs_toReal_ldexp_sub_le h with h' | h'
+  · refine h'.trans ?_
+    calc (2 : ℝ) ^ (-53 : Int) * |x.toReal * 2 ^ n| ≤ 2 ^ (-53 : Int) * 2 ^ (-1022 : Int) := by
+          gcongr
+      _ ≤ _ := by
+          rw [two_zpow_mul_two_zpow]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  · exact h'
+
+
 end Float

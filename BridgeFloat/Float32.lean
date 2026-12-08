@@ -368,6 +368,20 @@ theorem toReal_maximum {x y : Float32} (hx : x.isFinite) (hy : y.isFinite) :
   exact UnpackedFloat.toReal_maximum .binary32 _ _ (canonical_toModel_unpack x)
     (canonical_toModel_unpack y) hx hy
 
+/-- The maximum of finite floats is finite. -/
+theorem isFinite_maximum {x y : Float32} (hx : x.isFinite) (hy : y.isFinite) :
+    (x.maximum y).isFinite := by
+  change (x.maximum y).toModel.unpack.isFinite
+  have h : (x.maximum y).toModel.unpack = x.toModel.unpack.maximum y.toModel.unpack := by
+    show (Float32.Model.pack (x.toModel.unpack.maximum y.toModel.unpack)).unpack = _
+    rcases maximum_eq_or x.toModel.unpack y.toModel.unpack with h | h <;> rw [h]
+    · exact Float32.Model.unpack_pack_unpack _
+    · exact Float32.Model.unpack_pack_unpack _
+  rw [h]
+  rcases maximum_eq_or x.toModel.unpack y.toModel.unpack with h' | h' <;> rw [h']
+  · exact hx
+  · exact hy
+
 /-- On finite floats, `minimum` is the minimum of the real values. -/
 theorem toReal_minimum {x y : Float32} (hx : x.isFinite) (hy : y.isFinite) :
     (x.minimum y).toReal = min x.toReal y.toReal := by

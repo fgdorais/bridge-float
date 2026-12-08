@@ -29,7 +29,7 @@ SOURCES = {"Float.lean": "Float32.lean", "Scalar.lean": "Scalar32.lean",
 CONSTANTS = {"53": "24", "52": "23", "54": "25",
              "1075": "150", "1074": "149", "1022": "126", "1080": "155",
              "1023": "127", "1024": "128", "2046": "254", "11": "8", "0x7FF": "0xFF",
-             "969": "102", "1077": "152"}
+             "969": "102", "1077": "152", "509": "61", "510": "62"}
 SHARED = ["open Float.Model ", "Float.Model.UnpackedFloat", "Float.Model.Format",
           "Batteries.Data.Float."]
 HEADER = "-- This file is generated from BridgeFloat/{src} by scripts/generate.py. Do not edit.\n"

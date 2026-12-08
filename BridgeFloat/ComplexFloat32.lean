@@ -7,6 +7,7 @@ module
 
 public import BridgeFloat.Scalar32
 public import BridgeFloat.Real.TwoProd
+public import BridgeFloat.Real.Quotient
 public import BatteriesComplexFloat.ComplexFloat32.Basic
 public import Mathlib.Basic.Complex.Basic
 import Mathlib.Tactic.Linarith
@@ -367,5 +368,55 @@ theorem abs_divScaled_sub_le {n d : Float32} {s : Int} (h : (divScaled n d s).is
     · have := mul_le_mul_of_nonneg_left h₂ hu
       nlinarith
     · nlinarith
+
+/-- The scaling step of `ComplexFloat32.div`: `u` and `v` scaled by `2 ^ (-j)` so that the larger
+one is in `[2 ^ 61, 2 ^ 62)`, each within `2 ^ (-149)`; both unchanged when zero. -/
+theorem scale_spec {u v : Float32} (hu : u.isFinite) (hv : v.isFinite) :
+    let T := match (u.abs.maximum v.abs).exponent? with
+      | some k => (u.ldexp (61 - k), v.ldexp (61 - k), k - 61)
+      | none => (u, v, 0)
+    T.1.isFinite ∧ T.2.1.isFinite ∧
+      |T.1.toReal - u.toReal * 2 ^ (-T.2.2)| ≤ 2 ^ (-149 : Int) ∧
+      |T.2.1.toReal - v.toReal * 2 ^ (-T.2.2)| ≤ 2 ^ (-149 : Int) ∧
+      |u.toReal * 2 ^ (-T.2.2)| < 2 ^ (62 : Int) ∧ |v.toReal * 2 ^ (-T.2.2)| < 2 ^ (62 : Int) ∧
+      ((u.toReal = 0 ∧ v.toReal = 0 ∧ T.1.toReal = 0 ∧ T.2.1.toReal = 0) ∨
+        2 ^ (61 : Int) ≤ max |u.toReal * 2 ^ (-T.2.2)| |v.toReal * 2 ^ (-T.2.2)|) := by
+  intro T
+  have hm := Float32.toReal_maximum ((Float32.isFinite_abs u).trans hu) ((Float32.isFinite_abs v).trans hv)
+  rw [Float32.toReal_abs, Float32.toReal_abs] at hm
+  have hmf := Float32.isFinite_maximum ((Float32.isFinite_abs u).trans hu) ((Float32.isFinite_abs v).trans hv)
+  have hη : (0 : ℝ) ≤ 2 ^ (-149 : Int) := by positivity
+  cases he : (u.abs.maximum v.abs).exponent? with
+  | none =>
+    have h0 := (Float32.exponent?_eq_none_iff.1 he).resolve_left (by simp [hmf])
+    rw [hm] at h0
+    have hu0 : u.toReal = 0 := abs_eq_zero.1 (le_antisymm (h0 ▸ le_max_left _ _) (abs_nonneg _))
+    have hv0 : v.toReal = 0 := abs_eq_zero.1 (le_antisymm (h0 ▸ le_max_right _ _) (abs_nonneg _))
+    simp only [T, he, hu0, hv0, zero_mul, sub_zero, abs_zero, true_and]
+    exact ⟨hu, hv, hη, hη, by positivity, by positivity, .inl trivial⟩
+  | some k =>
+    obtain ⟨-, hkl, hkh⟩ := Float32.exponent?_eq_some he
+    rw [hm, abs_of_nonneg (le_max_of_le_left (abs_nonneg _))] at hkl hkh
+    simp only [T, he, neg_sub]
+    have hp : (0 : ℝ) < 2 ^ (61 - k) := zpow_pos (by norm_num) _
+    have h₁ : (2 : ℝ) ^ k * 2 ^ (61 - k) = 2 ^ (61 : Int) := by
+      rw [two_zpow_mul_two_zpow]; congr 1; ring
+    have h₂ : (2 : ℝ) ^ (k + 1) * 2 ^ (61 - k) = 2 ^ (62 : Int) := by
+      rw [two_zpow_mul_two_zpow]; congr 1; ring
+    have hlt : ∀ y : Float32, |y.toReal| ≤ max |u.toReal| |v.toReal| →
+        |y.toReal * 2 ^ (61 - k)| < 2 ^ (62 : Int) := fun y hy => by
+      rw [abs_mul_two_zpow, ← h₂]
+      exact mul_lt_mul_of_pos_right (lt_of_le_of_lt hy hkh) hp
+    have hfin : ∀ y : Float32, y.isFinite → |y.toReal| ≤ max |u.toReal| |v.toReal| →
+        (y.ldexp (61 - k)).isFinite := fun y hy hy' => by
+      refine Float32.isFinite_ldexp hy ((hlt y hy').le.trans ?_)
+      exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    have hfu := hfin u hu (le_max_left _ _)
+    have hfv := hfin v hv (le_max_right _ _)
+    refine ⟨hfu, hfv, Float32.abs_toReal_ldexp_sub_le' hfu, Float32.abs_toReal_ldexp_sub_le' hfv,
+      hlt u (le_max_left _ _), hlt v (le_max_right _ _), .inr ?_⟩
+    rw [abs_mul_two_zpow, abs_mul_two_zpow, ← max_mul_of_nonneg _ _ hp.le, ← h₁]
+    exact mul_le_mul_of_nonneg_right hkl hp.le
+
 
 end ComplexFloat32
