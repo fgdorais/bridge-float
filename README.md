@@ -17,9 +17,9 @@ models. This library proves, from the models themselves:
   [batteries-complex-float](https://github.com/fgdorais/batteries-complex-float): `toComplex`,
   exact negation and conjugation, and error bounds for each part of `+`, `-` and `*`.
 
-`BridgeFloat/Float.lean`, `BridgeFloat/Float32.lean`, `BridgeFloat/ComplexFloat.lean` and
-`BridgeFloat/ComplexFloat32.lean` are generated from the templates in `scripts/` by
-`python3 scripts/generate.py`; edit the templates, not the generated files.
+`BridgeFloat/Float32.lean` and `BridgeFloat/ComplexFloat32.lean` are generated from
+`BridgeFloat/Float.lean` and `BridgeFloat/ComplexFloat.lean` by `python3 scripts/generate.py`;
+edit the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 
