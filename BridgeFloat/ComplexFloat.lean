@@ -870,4 +870,203 @@ theorem abs_divMain_sub_le {p r c d p' r' c' d' : Float} {j k : Int}
     gcongr
 
 
+/-- An infinity with any sign is not finite. -/
+theorem isFinite_copySign_inf (c : Float) : (Float.copySign Float.inf c).isFinite = false := by
+  unfold Float.copySign
+  cases c.signBit <;> decide
+
+/-- A `NaN` is not finite. -/
+theorem isFinite_of_isNaN {x : Float} (h : x.isNaN = true) : x.isFinite = false := by
+  cases hx : x.isFinite
+  · rfl
+  · rw [(Float.isFinite_iff x).1 hx |>.1] at h; exact absurd h (by decide)
+
+/-- A finite float is not infinite. -/
+theorem isInf_of_isFinite {x : Float} (h : x.isFinite = true) : x.isInf = false :=
+  ((Float.isFinite_iff x).1 h).2
+
+/-- A float within rounding error of zero is zero. -/
+theorem toReal_eq_zero_of_abs_or {x : Float} {u : ℝ}
+    (h : |x.toReal - 0| ≤ u * |(0 : ℝ)| ∨ |x.toReal - 0| ≤ 2 ^ (-1075 : Int)) : x.toReal = 0 := by
+  rw [sub_zero, abs_zero, mul_zero] at h
+  exact h.elim abs_nonpos_iff.1 Float.toReal_eq_zero_of_abs_le
+
+/-- `x * y + v * w` is zero when both exact products are. -/
+theorem toReal_add_mul_eq_zero {x y v w : Float} (h : (x * y + v * w).isFinite)
+    (h₁ : x.toReal * y.toReal = 0) (h₂ : v.toReal * w.toReal = 0) :
+    (x * y + v * w).toReal = 0 := by
+  obtain ⟨f₁, f₂, hs⟩ := Float.abs_toReal_add_sub_le _ _ h
+  have e₁ := (Float.abs_toReal_mul_sub_le _ _ f₁).2.2
+  have e₂ := (Float.abs_toReal_mul_sub_le _ _ f₂).2.2
+  rw [h₁] at e₁; rw [h₂] at e₂
+  rw [toReal_eq_zero_of_abs_or e₁, toReal_eq_zero_of_abs_or e₂, add_zero, sub_zero, abs_zero,
+    mul_zero] at hs
+  exact abs_nonpos_iff.1 hs
+
+/-- `x * y - v * w` is zero when both exact products are. -/
+theorem toReal_sub_mul_eq_zero {x y v w : Float} (h : (x * y - v * w).isFinite)
+    (h₁ : x.toReal * y.toReal = 0) (h₂ : v.toReal * w.toReal = 0) :
+    (x * y - v * w).toReal = 0 := by
+  obtain ⟨f₁, f₂, hs⟩ := Float.abs_toReal_sub_sub_le _ _ h
+  have e₁ := (Float.abs_toReal_mul_sub_le _ _ f₁).2.2
+  have e₂ := (Float.abs_toReal_mul_sub_le _ _ f₂).2.2
+  rw [h₁] at e₁; rw [h₂] at e₂
+  rw [toReal_eq_zero_of_abs_or e₁, toReal_eq_zero_of_abs_or e₂, sub_zero, sub_zero, abs_zero,
+    mul_zero] at hs
+  exact abs_nonpos_iff.1 hs
+
+/-- A real or imaginary divisor: `x / y` within `u |x / y| + 2 ^ (-1074)`, and so within the
+bound for division. -/
+theorem abs_div_part_le {x y : Float} {X K L : ℝ} (h : (x / y).isFinite) (hy : y.isFinite)
+    (hX : x.toReal / y.toReal = X) (hK : 0 ≤ K) (hL : 0 ≤ L) :
+    |(x / y).toReal - X| ≤ 7 * 2 ^ (-53 : Int) * |X| + K + L + 2 ^ (-1074 : Int) := by
+  obtain ⟨-, -, h'⟩ := Float.abs_toReal_div_sub_le x y h hy
+  rw [hX] at h'
+  have hu : (0 : ℝ) ≤ 2 ^ (-53 : Int) := by positivity
+  have hη : (2 : ℝ) ^ (-1075 : Int) ≤ 2 ^ (-1074 : Int) :=
+    zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  have := abs_le_add_of_or hu (by positivity) h'
+  have hX0 := abs_nonneg X
+  generalize (2 : ℝ) ^ (-53 : Int) = u at *
+  generalize (2 : ℝ) ^ (-1075 : Int) = η at *
+  generalize (2 : ℝ) ^ (-1074 : Int) = ε at *
+  nlinarith
+
+/-- The recovery of `NaN` results in division leaves a finite result unchanged. -/
+theorem ite_recover_eq {x y : Float} {c : Bool} {R : ComplexFloat} (hR : R.isFinite = false)
+    (h : (if (x.isNaN && y.isNaN) = true then (if c = true then R else ⟨x, y⟩)
+      else (⟨x, y⟩ : ComplexFloat)).isFinite = true) :
+    (if (x.isNaN && y.isNaN) = true then (if c = true then R else ⟨x, y⟩)
+      else (⟨x, y⟩ : ComplexFloat)) = ⟨x, y⟩ := by
+  by_cases hn : (x.isNaN && y.isNaN) = true
+  · simp only [hn, ↓reduceIte] at h ⊢
+    by_cases hc : c = true
+    · simp only [hc, ↓reduceIte, hR] at h; exact absurd h (by decide)
+    · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h ⊢
+  · simp only [hn, Bool.false_eq_true, ↓reduceIte]
+
+
+/-- Error bound for `/`: if `z` and `w ≠ 0` are finite and `z / w` is finite, then each part of
+the quotient has relative error at most `7 u`, up to `2 u ^ 2 (1 + u) |b d| / |w| ^ 2` (resp.
+`|a d|`), `2 ^ (-1500) (|a| + |b|) / (|c| + |d|)` and `2 ^ (-1074)`, where `z = a + b i`,
+`w = c + d i` and `u = 2 ^ (-53)`. -/
+theorem abs_div_sub_le (z w : ComplexFloat) (hz : z.isFinite) (hw : w.isFinite)
+    (hw0 : w.re.toReal ≠ 0 ∨ w.im.toReal ≠ 0) (h : (z / w).isFinite) :
+    |(z / w).toComplex.re - (z.toComplex / w.toComplex).re| ≤
+      7 * 2 ^ (-53 : Int) * |(z.toComplex / w.toComplex).re| +
+        2 * (2 ^ (-53 : Int)) ^ 2 * (1 + 2 ^ (-53 : Int)) * |z.im.toReal * w.im.toReal| /
+          (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) +
+        2 ^ (-1500 : Int) * (|z.re.toReal| + |z.im.toReal|) /
+          (|w.re.toReal| + |w.im.toReal|) + 2 ^ (-1074 : Int) ∧
+    |(z / w).toComplex.im - (z.toComplex / w.toComplex).im| ≤
+      7 * 2 ^ (-53 : Int) * |(z.toComplex / w.toComplex).im| +
+        2 * (2 ^ (-53 : Int)) ^ 2 * (1 + 2 ^ (-53 : Int)) * |z.re.toReal * w.im.toReal| /
+          (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) +
+        2 ^ (-1500 : Int) * (|z.re.toReal| + |z.im.toReal|) /
+          (|w.re.toReal| + |w.im.toReal|) + 2 ^ (-1074 : Int) := by
+  obtain ⟨hzr, hzi⟩ := (isFinite_iff z).1 hz
+  obtain ⟨hwr, hwi⟩ := (isFinite_iff w).1 hw
+  have hQ : Complex.normSq w.toComplex = w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal := by
+    rw [Complex.normSq_apply, toComplex_re, toComplex_im]
+  rw [Complex.div_re, Complex.div_im, hQ, toComplex_re, toComplex_re, toComplex_im, toComplex_im,
+    ← add_div, ← sub_div]
+  have hdiv : z / w = ComplexFloat.div z w := rfl
+  rw [hdiv] at h ⊢
+  simp only [toComplex_re, toComplex_im]
+  simp only [ComplexFloat.div] at h ⊢
+  obtain ⟨fa, fb, ha, hb, hab, hbb, hzab⟩ := scale_spec hzr hzi
+  obtain ⟨fc, fd, hc, hd, hcb, hdb, hwcd⟩ := scale_spec hwr hwi
+  simp only [isInf_of_isFinite hzr, isInf_of_isFinite hzi, isInf_of_isFinite hwr,
+    isInf_of_isFinite hwi, hz, hzr, hzi, hwr, hwi, Bool.or_false,
+    Bool.and_true, Bool.true_and, Bool.false_eq_true, ↓reduceIte] at h ⊢
+  have e := ite_recover_eq (by
+    cases h' : (Float.inf.copySign w.re * z.re).isFinite
+    · simp [ComplexFloat.isFinite, h']
+    · have := (Float.isFinite_of_isFinite_mul h').1
+      rw [isFinite_copySign_inf] at this; exact absurd this (by decide)) h
+  rw [e] at h ⊢
+  clear e
+  simp only [isFinite_iff] at h
+  obtain ⟨h₁, h₂⟩ := h
+  have hQ0 : 0 ≤ w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal :=
+    add_nonneg (mul_self_nonneg _) (mul_self_nonneg _)
+  have hK₁ : 0 ≤ 2 * (2 ^ (-53 : Int)) ^ 2 * (1 + 2 ^ (-53 : Int)) * |z.im.toReal * w.im.toReal| /
+      (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) := div_nonneg (by positivity) hQ0
+  have hK₂ : 0 ≤ 2 * (2 ^ (-53 : Int)) ^ 2 * (1 + 2 ^ (-53 : Int)) * |z.re.toReal * w.im.toReal| /
+      (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) := div_nonneg (by positivity) hQ0
+  have hL : 0 ≤ 2 ^ (-1500 : Int) * (|z.re.toReal| + |z.im.toReal|) /
+      (|w.re.toReal| + |w.im.toReal|) := by positivity
+  have hε : (0 : ℝ) ≤ 2 ^ (-1074 : Int) := by positivity
+  have hX0 : ∀ X : ℝ, 0 ≤ 7 * 2 ^ (-53 : Int) * |X| := fun X => by positivity
+  by_cases c₁ : (w.im == 0 && w.re != 0) = true
+  · simp only [c₁, ↓reduceIte] at h₁ h₂ ⊢
+    simp only [Bool.and_eq_true] at c₁
+    have hd0 := (Float.beq_zero_iff hwi).1 c₁.1
+    have hc0 : w.re.toReal ≠ 0 := fun h0 => by
+      rw [← Float.beq_zero_iff hwr] at h0; simp [bne, h0] at c₁
+    constructor
+    · by_cases ha : (z.re == 0) = true
+      · simp only [ha, ↓reduceIte] at h₁ ⊢
+        have ha0 := (Float.beq_zero_iff hzr).1 ha
+        have hX : z.re.toReal * w.re.toReal + z.im.toReal * w.im.toReal = 0 := by
+          rw [ha0, hd0]; ring
+        rw [toReal_add_mul_eq_zero h₁ (by rw [ha0, zero_mul]) (by rw [hd0, mul_zero]), hX,
+          zero_div, sub_zero, abs_zero]
+        exact add_nonneg (add_nonneg (add_nonneg (by positivity) hK₁) hL) hε
+      · simp only [ha, Bool.false_eq_true, ↓reduceIte] at h₁ ⊢
+        exact abs_div_part_le h₁ hwr (by rw [hd0]; field_simp; ring) hK₁ hL
+    · by_cases hb : (z.im == 0) = true
+      · simp only [hb, ↓reduceIte] at h₂ ⊢
+        have hb0 := (Float.beq_zero_iff hzi).1 hb
+        have hY : z.im.toReal * w.re.toReal - z.re.toReal * w.im.toReal = 0 := by
+          rw [hb0, hd0]; ring
+        rw [toReal_sub_mul_eq_zero h₂ (by rw [hb0, zero_mul]) (by rw [hd0, mul_zero]), hY,
+          zero_div, sub_zero, abs_zero]
+        exact add_nonneg (add_nonneg (add_nonneg (by positivity) hK₂) hL) hε
+      · simp only [hb, Bool.false_eq_true, ↓reduceIte] at h₂ ⊢
+        exact abs_div_part_le h₂ hwr (by rw [hd0]; field_simp; ring) hK₂ hL
+  simp only [c₁, Bool.false_eq_true, ↓reduceIte] at h₁ h₂ ⊢
+  by_cases c₂ : (w.re == 0 && w.im != 0) = true
+  · simp only [c₂, ↓reduceIte] at h₁ h₂ ⊢
+    simp only [Bool.and_eq_true] at c₂
+    have hc0 := (Float.beq_zero_iff hwr).1 c₂.1
+    have hd0 : w.im.toReal ≠ 0 := fun h0 => by
+      rw [← Float.beq_zero_iff hwi] at h0; simp [bne, h0] at c₂
+    constructor
+    · by_cases hb : (z.im == 0) = true
+      · simp only [hb, ↓reduceIte] at h₁ ⊢
+        have hb0 := (Float.beq_zero_iff hzi).1 hb
+        have hX : z.re.toReal * w.re.toReal + z.im.toReal * w.im.toReal = 0 := by
+          rw [hb0, hc0]; ring
+        rw [toReal_add_mul_eq_zero h₁ (by rw [hc0, mul_zero]) (by rw [hb0, zero_mul]), hX,
+          zero_div, sub_zero, abs_zero]
+        exact add_nonneg (add_nonneg (add_nonneg (by positivity) hK₁) hL) hε
+      · simp only [hb, Bool.false_eq_true, ↓reduceIte] at h₁ ⊢
+        exact abs_div_part_le h₁ hwi (by rw [hc0]; field_simp; ring) hK₁ hL
+    · by_cases ha : (z.re == 0) = true
+      · simp only [ha, ↓reduceIte] at h₂ ⊢
+        have ha0 := (Float.beq_zero_iff hzr).1 ha
+        have hY : z.im.toReal * w.re.toReal - z.re.toReal * w.im.toReal = 0 := by
+          rw [ha0, hc0]; ring
+        rw [toReal_sub_mul_eq_zero h₂ (by rw [hc0, mul_zero]) (by rw [ha0, zero_mul]), hY,
+          zero_div, sub_zero, abs_zero]
+        exact add_nonneg (add_nonneg (add_nonneg (by positivity) hK₂) hL) hε
+      · simp only [ha, Bool.false_eq_true, ↓reduceIte] at h₂ ⊢
+        exact abs_div_part_le h₂ hwi (by rw [hc0, Float.toReal_neg]; field_simp; ring) hK₂ hL
+  simp only [c₂, Bool.false_eq_true, ↓reduceIte] at h₁ h₂ ⊢
+  have hcd := hwcd.resolve_left (fun h0 => hw0.elim (· h0.1) (· h0.2.1))
+  constructor
+  · exact abs_divMain_sub_le h₁ fc fd ha hb hc hd hab hbb hcb hdb hzab hcd
+  · have hm := abs_divMain_sub_le (r := -z.re) h₂ fc fd hb
+      (by rw [Float.toReal_neg, Float.toReal_neg, neg_mul, neg_sub_neg, abs_sub_comm]; exact ha)
+      hc hd hbb (by rw [Float.toReal_neg, neg_mul, abs_neg]; exact hab) hcb hdb
+      (by
+        rw [Float.toReal_neg, Float.toReal_neg, neg_mul, abs_neg, neg_eq_zero, neg_eq_zero,
+          max_comm]
+        exact hzab.imp (fun ⟨h₁, h₂, h₃, h₄⟩ => ⟨h₂, h₁, h₄, h₃⟩) id) hcd
+    simp only [Float.toReal_neg, neg_mul, abs_neg, ← sub_eq_add_neg] at hm
+    rw [add_comm |z.im.toReal|] at hm
+    exact hm
+
+
 end ComplexFloat
