@@ -12,11 +12,14 @@ models. This library proves, from the models themselves:
   `fl(a ∘ b) = (a ∘ b) (1 + δ) + ε` with `|δ| ≤ u`, `|ε| ≤ η` and `δ ε = 0`;
 - exact operations: negation, absolute value, scaling by a power of two without underflow, and
   the error-free product `fma a b (-(a * b)) = a * b - fl(a * b)`;
-- that `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values on finite floats.
+- that `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values on finite floats;
+- for `ComplexFloat` and `ComplexFloat32` from
+  [batteries-complex-float](https://github.com/fgdorais/batteries-complex-float): `toComplex`,
+  exact negation and conjugation, and error bounds for each part of `+`, `-` and `*`.
 
-`BridgeFloat/Float.lean` and `BridgeFloat/Float32.lean` are generated from
-`scripts/Float.lean.in` by `python3 scripts/generate.py`; edit the template, not the generated
-files.
+`BridgeFloat/Float.lean`, `BridgeFloat/Float32.lean`, `BridgeFloat/ComplexFloat.lean` and
+`BridgeFloat/ComplexFloat32.lean` are generated from the templates in `scripts/` by
+`python3 scripts/generate.py`; edit the templates, not the generated files.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 

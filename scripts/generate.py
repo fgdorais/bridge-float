@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate BridgeFloat/Float.lean and BridgeFloat/Float32.lean from scripts/Float.lean.in.
+"""Generate the Float and Float32 (and ComplexFloat, ComplexFloat32) files from templates.
 
 Usage: python3 scripts/generate.py [--check]
 
@@ -9,7 +9,10 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TEMPLATE = ROOT / "scripts" / "Float.lean.in"
+TEMPLATES = {
+    "Float.lean.in": {"Float": "Float", "Float32": "Float32"},
+    "ComplexFloat.lean.in": {"Float": "ComplexFloat", "Float32": "ComplexFloat32"},
+}
 TYPES = {
     "Float": {"@T@": "Float", "@FMT@": "binary64", "@P@": "53", "@ETA@": "1075",
               "@NORM@": "1022", "@MULERR@": "969"},
@@ -20,20 +23,21 @@ TYPES = {
 
 def main() -> int:
     check = "--check" in sys.argv[1:]
-    template = TEMPLATE.read_text()
     stale = False
-    for name, subst in TYPES.items():
-        text = template
-        for key, value in subst.items():
-            text = text.replace(key, value)
-        path = ROOT / "BridgeFloat" / f"{name}.lean"
-        if path.exists() and path.read_text() == text:
-            continue
-        stale = True
-        if check:
-            print(f"{path.relative_to(ROOT)} is out of date; run scripts/generate.py")
-        else:
-            path.write_text(text)
+    for template_name, outputs in TEMPLATES.items():
+        template = (ROOT / "scripts" / template_name).read_text()
+        for name, subst in TYPES.items():
+            text = template.replace("@C@", outputs[name])
+            for key, value in subst.items():
+                text = text.replace(key, value)
+            path = ROOT / "BridgeFloat" / f"{outputs[name]}.lean"
+            if path.exists() and path.read_text() == text:
+                continue
+            stale = True
+            if check:
+                print(f"{path.relative_to(ROOT)} is out of date; run scripts/generate.py")
+            else:
+                path.write_text(text)
     return 1 if check and stale else 0
 
 

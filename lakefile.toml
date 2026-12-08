@@ -11,3 +11,8 @@ rev = "master"
 
 [[lean_lib]]
 name = "BridgeFloat"
+
+[[require]]
+name = "batteries-complex-float"
+git = "https://github.com/fgdorais/batteries-complex-float"
+rev = "main"

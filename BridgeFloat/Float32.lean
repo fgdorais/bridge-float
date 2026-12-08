@@ -28,7 +28,7 @@ The `_eq` forms state this as the standard model `fl(x ∘ y) = (x ∘ y) * (1 +
 Some operations are exact: negation and absolute value; multiplication by a power of two `2 ^ k`
 when `k ≥ 0` or the result is at least `2 ^ (-126)`, the smallest normal number; and
 `fma x y (-(x * y))`, which is the rounding error `x * y - fl(x * y)` when
-`|x * y| ≥ 2 ^ (-102)`.
+`x * y = 0` or `|x * y| ≥ 2 ^ (-102)`.
 
 On finite floats, `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values.
 -/
@@ -246,6 +246,15 @@ theorem toReal_mul_eq_toReal_mul_unpack {x y : Float32} (h : (x * y).isFinite) :
     (canonical_toModel_unpack y) (isFinite_of_unpack_pack _ _ h)
   simp only [toReal, hp, unpack_pack_of_isFinite _ _ hc h]
 
+/-- A product is exact when its value is representable. -/
+theorem toReal_mul_of_representable {x y : Float32} (h : (x * y).isFinite)
+    (hr : Representable .binary32 (x.toReal * y.toReal)) :
+    (x * y).toReal = x.toReal * y.toReal := by
+  have ⟨hx, hy, _⟩ := abs_toReal_mul_sub_le x y h
+  rw [toReal_mul_eq_toReal_mul_unpack h]
+  exact UnpackedFloat.toReal_mul_of_representable .binary32 _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy hr
+
 /-- Multiplying by a power of two `2 ^ k` is exact when `k ≥ 0` or the result is at least the
 smallest normal number `2 ^ (-126)`. -/
 theorem toReal_mul_of_eq_two_zpow {x y : Float32} {k : Int} (h : (x * y).isFinite)
@@ -254,16 +263,16 @@ theorem toReal_mul_of_eq_two_zpow {x y : Float32} {k : Int} (h : (x * y).isFinit
   have ⟨hx, hy', _⟩ := abs_toReal_mul_sub_le x y h
   rw [toReal_mul_eq_toReal_mul_unpack h]
   rw [← hy]
-  refine toReal_mul_of_representable .binary32 _ _ (canonical_toModel_unpack x)
+  refine UnpackedFloat.toReal_mul_of_representable .binary32 _ _ (canonical_toModel_unpack x)
     (canonical_toModel_unpack y) hx hy' ?_
   change Representable .binary32 (x.toReal * y.toReal)
   rw [hy]
   exact representable_mul_two_pow .binary32 _ (canonical_toModel_unpack x) k hk
 
 /-- `fma x y (-(x * y))` is the rounding error `x * y - fl(x * y)` of the product, exactly, when
-`|x * y| ≥ 2 ^ (-102)`. -/
+`x * y = 0` or `|x * y| ≥ 2 ^ (-102)`. -/
 theorem toReal_fma_neg_mul {x y : Float32} (h : (Float32.fma x y (-(x * y))).isFinite)
-    (hxy : 2 ^ (-102 : Int) ≤ |x.toReal * y.toReal|) :
+    (hxy : x.toReal * y.toReal = 0 ∨ 2 ^ (-102 : Int) ≤ |x.toReal * y.toReal|) :
     (Float32.fma x y (-(x * y))).toReal = x.toReal * y.toReal - (x * y).toReal := by
   obtain ⟨hx, hy, hz, -⟩ := abs_toReal_fma_sub_le x y (-(x * y)) h
   have hxy' : (x * y).isFinite := by rwa [isFinite_neg] at hz
@@ -274,8 +283,18 @@ theorem toReal_fma_neg_mul {x y : Float32} (h : (Float32.fma x y (-(x * y))).isF
   rw [hp] at h
   obtain ⟨-, -, -, hc, -⟩ := fma_error .binary32 _ _ _ (canonical_toModel_unpack x)
     (canonical_toModel_unpack y) (canonical_toModel_unpack _) (isFinite_of_unpack_pack _ _ h)
-  have hr := representable_mul_sub_mul .binary32 _ _ (canonical_toModel_unpack x)
-    (canonical_toModel_unpack y) hxy
+  have hr : Representable .binary32 (x.toModel.unpack.toReal * y.toModel.unpack.toReal -
+      (UnpackedFloat.mul .binary32 x.toModel.unpack y.toModel.unpack).toReal) := by
+    rcases hxy with h0 | hxy
+    · have hm := UnpackedFloat.toReal_mul_of_representable .binary32 _ _
+        (canonical_toModel_unpack x) (canonical_toModel_unpack y) hx hy (by
+          change Representable .binary32 (x.toReal * y.toReal); rw [h0]
+          exact representable_zero _)
+      change _ = x.toReal * y.toReal at hm
+      change Representable .binary32 (x.toReal * y.toReal - _)
+      rw [hm, h0, sub_zero]; exact representable_zero _
+    · exact representable_mul_sub_mul .binary32 _ _ (canonical_toModel_unpack x)
+        (canonical_toModel_unpack y) hxy
   rw [← toReal_mul_eq_toReal_mul_unpack hxy'] at hr
   have hv : (x * y).toReal = -(-(x * y)).toReal := by rw [toReal_neg, neg_neg]
   rw [hv, sub_neg_eq_add] at hr ⊢
