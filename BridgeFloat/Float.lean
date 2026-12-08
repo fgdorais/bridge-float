@@ -5,7 +5,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import BridgeFloat.Real.DivSqrt
-public import BridgeFloat.Real.Fma
+public import BridgeFloat.Real.Exact
+public import Batteries.Data.Float.Lemmas.Order
 public import BridgeFloat.Real.StandardModel
 
 /-!
@@ -23,6 +24,11 @@ logical model of IEEE 754 binary64, which rounds to nearest, ties to even. For `
   tiny.
 
 The `_eq` forms state this as the standard model `fl(x ∘ y) = (x ∘ y) * (1 + δ) + ε`.
+
+Some operations are exact: negation and absolute value; multiplication by a power of two `2 ^ k`
+when `k ≥ 0` or the result is at least `2 ^ (-1022)`, the smallest normal number; and
+`fma x y (-(x * y))`, which is the rounding error `x * y - fl(x * y)` when
+`|x * y| ≥ 2 ^ (-969)`.
 -/
 
 public section
@@ -194,5 +200,85 @@ theorem toReal_fma_eq {x y z : Float} (h : (Float.fma x y z).isFinite) :
     ∃ δ ε : ℝ, |δ| ≤ 2 ^ (-53 : Int) ∧ |ε| ≤ 2 ^ (-1075 : Int) ∧ δ * ε = 0 ∧
       (Float.fma x y z).toReal = (x.toReal * y.toReal + z.toReal) * (1 + δ) + ε :=
   exists_delta_epsilon (by positivity) (by positivity) (abs_toReal_fma_sub_le x y z h).2.2.2
+
+/-- Negation is exact. -/
+theorem toReal_neg (x : Float) : (-x).toReal = -x.toReal := by
+  show (-x.toModel).unpack.toReal = _
+  rw [Float.Model.unpack_neg, UnpackedFloat.toReal_neg]; rfl
+
+/-- Negation keeps finiteness. -/
+theorem isFinite_neg (x : Float) : (-x).isFinite = x.isFinite := by
+  show (-x.toModel).unpack.isFinite = _
+  rw [Float.Model.unpack_neg, UnpackedFloat.isFinite_neg]; rfl
+
+/-- The model of `abs x` is the absolute value of the model of `x`. -/
+theorem toModel_unpack_abs (x : Float) : x.abs.toModel.unpack = x.toModel.unpack.abs := by
+  show (Float.Model.pack x.toModel.unpack.abs).unpack = _
+  have h1 := Float.Model.unpack_pack_unpack x.toModel
+  have h2 := Float.Model.unpack_pack_neg_unpack x.toModel
+  generalize x.toModel.unpack = u at h1 h2
+  cases u with
+  | notANumber => exact h1
+  | infinity s => cases s with | negative => exact h2 | positive => exact h1
+  | zero s => cases s with | negative => exact h2 | positive => exact h1
+  | finite s m e hm => cases s with | negative => exact h2 | positive => exact h1
+
+/-- The absolute value is exact. -/
+theorem toReal_abs (x : Float) : x.abs.toReal = |x.toReal| := by
+  simp only [toReal, toModel_unpack_abs, UnpackedFloat.toReal_abs]
+
+/-- The absolute value keeps finiteness. -/
+theorem isFinite_abs (x : Float) : x.abs.isFinite = x.isFinite := by
+  show x.abs.toModel.unpack.isFinite = x.toModel.unpack.isFinite
+  rw [toModel_unpack_abs, UnpackedFloat.isFinite_abs]
+
+/-- If `x * y` is finite, its value is that of the unpacked product. -/
+theorem toReal_mul_eq_toReal_mul_unpack {x y : Float} (h : (x * y).isFinite) :
+    (x * y).toReal =
+      (UnpackedFloat.mul .binary64 x.toModel.unpack y.toModel.unpack).toReal := by
+  have hp : (x * y).toModel.unpack = UnpackedFloat.unpack .binary64 (UnpackedFloat.pack .binary64
+      (UnpackedFloat.mul .binary64 x.toModel.unpack y.toModel.unpack)) := toModel_unpack_pack _
+  change (x * y).toModel.unpack.isFinite at h
+  rw [hp] at h
+  obtain ⟨-, -, hc, -⟩ := mul_error .binary64 _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) (isFinite_of_unpack_pack _ _ h)
+  simp only [toReal, hp, unpack_pack_of_isFinite _ _ hc h]
+
+/-- Multiplying by a power of two `2 ^ k` is exact when `k ≥ 0` or the result is at least the
+smallest normal number `2 ^ (-1022)`. -/
+theorem toReal_mul_of_eq_two_zpow {x y : Float} {k : Int} (h : (x * y).isFinite)
+    (hy : y.toReal = 2 ^ k) (hk : 0 ≤ k ∨ 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ k|) :
+    (x * y).toReal = x.toReal * 2 ^ k := by
+  have ⟨hx, hy', _⟩ := abs_toReal_mul_sub_le x y h
+  rw [toReal_mul_eq_toReal_mul_unpack h]
+  rw [← hy]
+  refine toReal_mul_of_representable .binary64 _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy' ?_
+  change Representable .binary64 (x.toReal * y.toReal)
+  rw [hy]
+  exact representable_mul_two_pow .binary64 _ (canonical_toModel_unpack x) k hk
+
+/-- `fma x y (-(x * y))` is the rounding error `x * y - fl(x * y)` of the product, exactly, when
+`|x * y| ≥ 2 ^ (-969)`. -/
+theorem toReal_fma_neg_mul {x y : Float} (h : (Float.fma x y (-(x * y))).isFinite)
+    (hxy : 2 ^ (-969 : Int) ≤ |x.toReal * y.toReal|) :
+    (Float.fma x y (-(x * y))).toReal = x.toReal * y.toReal - (x * y).toReal := by
+  obtain ⟨hx, hy, hz, -⟩ := abs_toReal_fma_sub_le x y (-(x * y)) h
+  have hxy' : (x * y).isFinite := by rwa [isFinite_neg] at hz
+  have hp : (Float.fma x y (-(x * y))).toModel.unpack = UnpackedFloat.unpack .binary64
+      (UnpackedFloat.pack .binary64 (UnpackedFloat.fma .binary64 x.toModel.unpack y.toModel.unpack
+        (-(x * y)).toModel.unpack)) := toModel_unpack_pack _
+  change (Float.fma x y (-(x * y))).toModel.unpack.isFinite at h
+  rw [hp] at h
+  obtain ⟨-, -, -, hc, -⟩ := fma_error .binary64 _ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) (canonical_toModel_unpack _) (isFinite_of_unpack_pack _ _ h)
+  have hr := representable_mul_sub_mul .binary64 _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hxy
+  rw [← toReal_mul_eq_toReal_mul_unpack hxy'] at hr
+  have hv : (x * y).toReal = -(-(x * y)).toReal := by rw [toReal_neg, neg_neg]
+  rw [hv, sub_neg_eq_add] at hr ⊢
+  simp only [toReal, hp, unpack_pack_of_isFinite _ _ hc h]
+  exact toReal_fma_of_representable .binary64 _ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy hz hr
 
 end Float

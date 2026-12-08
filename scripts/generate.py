@@ -11,8 +11,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "scripts" / "Float.lean.in"
 TYPES = {
-    "Float": {"@T@": "Float", "@FMT@": "binary64", "@P@": "53", "@ETA@": "1075"},
-    "Float32": {"@T@": "Float32", "@FMT@": "binary32", "@P@": "24", "@ETA@": "150"},
+    "Float": {"@T@": "Float", "@FMT@": "binary64", "@P@": "53", "@ETA@": "1075",
+              "@NORM@": "1022", "@MULERR@": "969"},
+    "Float32": {"@T@": "Float32", "@FMT@": "binary32", "@P@": "24", "@ETA@": "150",
+                "@NORM@": "126", "@MULERR@": "102"},
 }
 
 

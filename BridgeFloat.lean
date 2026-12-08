@@ -9,6 +9,7 @@ public import BridgeFloat.Float32
 public import BridgeFloat.Model.Pack
 public import BridgeFloat.Model.Round
 public import BridgeFloat.Real.DivSqrt
+public import BridgeFloat.Real.Exact
 public import BridgeFloat.Real.Fma
 public import BridgeFloat.Real.Ops
 public import BridgeFloat.Real.Round

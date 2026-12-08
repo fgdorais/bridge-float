@@ -170,7 +170,8 @@ theorem abs_roundedMantissa_shiftRight_sub_le (M : Nat) (acc : Accuracy) (k : Na
   | zero =>
     simp only [Nat.zero_add, Nat.reduceDiv, Nat.reducePow] at h1 h2
     simp only [pow_zero, mul_one]
-    rcases acc with _ | (_ | _ | _) <;> simp only [Accuracy.Approximates, Accuracy.offset] at hy hc h1 h2
+    rcases acc with _ | (_ | _ | _) <;>
+      simp only [Accuracy.Approximates, Accuracy.offset] at hy hc h1 h2
     · have : R = M := by lia
       subst this; subst hy; constructor <;> linarith
     · have : R = M := by lia
