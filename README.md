@@ -13,13 +13,25 @@ models. This library proves, from the models themselves:
 - exact operations: negation, absolute value, scaling by a power of two without underflow, and
   the error-free product `fma a b (-(a * b)) = a * b - fl(a * b)`;
 - that `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values on finite floats;
+- the range of floats (`|x| < 2 ^ 1024`, and `|x| ≥ 2 ^ (-1074)` unless zero) and that a product
+  or sum of finite floats at most `2 ^ 1023` in absolute value does not overflow;
+- for the `Float` helpers of batteries-complex-float: `twoPow n = 2 ^ n`, `ldexp` exact or with
+  relative error `u` or absolute error `2 η`, and the bounds `2 ^ e ≤ |x| < 2 ^ (e + 1)` of
+  `exponent? x = some e`, and `|hypot x y - √(x ^ 2 + y ^ 2)| ≤ 2 u √(x ^ 2 + y ^ 2) + 2 ^ (-1074)`
+  for a finite result;
 - for `ComplexFloat` and `ComplexFloat32` from
   [batteries-complex-float](https://github.com/fgdorais/batteries-complex-float): `toComplex`,
-  exact negation and conjugation, and error bounds for each part of `+`, `-` and `*`.
+  exact negation and conjugation, and error bounds for each part of `+`, `-`, `*` and `/`.
+  For `z / w` with `z = a + b i` and `w = c + d i ≠ 0` finite and a finite result, each part is
+  within `7 u` of the exact part, up to `2 u ^ 2 (1 + u) |b d| / |w| ^ 2` (`|a d|` for the
+  imaginary part), `2 ^ (-1500) (|a| + |b|) / (|c| + |d|)` and `2 ^ (-1074)`
+  (`2 ^ (-200)` and `2 ^ (-149)` for `ComplexFloat32`). A finite `z.abs` is within `2 u |z|`
+  of `|z|`, up to `2 ^ (-1074)`.
 
-`BridgeFloat/Float32.lean` and `BridgeFloat/ComplexFloat32.lean` are generated from
-`BridgeFloat/Float.lean` and `BridgeFloat/ComplexFloat.lean` by `python3 scripts/generate.py`;
-edit the `Float` files and rerun the script.
+`BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean` and `BridgeFloat/ComplexFloat32.lean`
+are generated from `BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean` and
+`BridgeFloat/ComplexFloat.lean` by `python3 scripts/generate.py`; edit the `Float` files and
+rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 

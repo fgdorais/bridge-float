@@ -14,10 +14,15 @@ public import BridgeFloat.Real.Compare
 public import BridgeFloat.Real.DivSqrt
 public import BridgeFloat.Real.Exact
 public import BridgeFloat.Real.Fma
+public import BridgeFloat.Real.Hypot
 public import BridgeFloat.Real.Ops
+public import BridgeFloat.Real.Quotient
+public import BridgeFloat.Real.Range
 public import BridgeFloat.Real.Round
 public import BridgeFloat.Real.StandardModel
 public import BridgeFloat.Real.TwoProd
+public import BridgeFloat.Scalar
+public import BridgeFloat.Scalar32
 
 /-!
 # Bridge from `Float` to the reals
