@@ -13,7 +13,7 @@ exponent is too large, in which case it gives the infinity of the same sign. Unp
 a float in canonical form.
 -/
 
-@[expose] public section
+public section
 
 namespace Float.Model.UnpackedFloat
 
@@ -31,7 +31,7 @@ theorem unpackSign_packComponents {spec : Format} {sign exponent mantissa} :
     BitVec.getElem_append]
 
 /-- A float in canonical form: a finite float's exponent is the target exponent of its value. -/
-def Canonical (spec : Format) : UnpackedFloat → Prop
+@[expose] def Canonical (spec : Format) : UnpackedFloat → Prop
   | .finite _ m e _ => e = spec.targetExponent (totalExponent m e)
   | _ => True
 

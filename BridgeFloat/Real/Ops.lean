@@ -19,7 +19,7 @@ relative error at most `2 ^ (-p)`, plus, for `mul` only, an absolute error at mo
 float, so the same holds after `pack`.
 -/
 
-@[expose] public section
+public section
 
 namespace Float.Model.UnpackedFloat
 

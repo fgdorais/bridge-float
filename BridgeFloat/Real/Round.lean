@@ -22,11 +22,11 @@ minimum exponent, where the absolute error is at most `2 ^ (minExponent - 1)` (h
 subnormal).
 -/
 
-@[expose] public section
+public section
 namespace Float.Model.UnpackedFloat
 
 /-- Applies a sign to a real number. -/
-def Sign.applyReal : Sign → ℝ → ℝ
+@[expose] def Sign.applyReal : Sign → ℝ → ℝ
   | .positive, x => x
   | .negative, x => -x
 
@@ -40,7 +40,7 @@ theorem Sign.applyReal_sub (s : Sign) (x y : ℝ) :
   cases s <;> simp [Sign.applyReal]; ring
 
 /-- The real value of an unpacked float: `± m * 2 ^ e` for a finite float, `0` otherwise. -/
-noncomputable def toReal : UnpackedFloat → ℝ
+@[expose] noncomputable def toReal : UnpackedFloat → ℝ
   | .finite s m e _ => s.applyReal (m * 2 ^ e)
   | _ => 0
 

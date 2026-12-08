@@ -21,7 +21,7 @@ logical model of IEEE 754 binary64, which rounds to nearest, ties to even. For `
 The `_eq` forms state this as the standard model `fl(x ∘ y) = (x ∘ y) * (1 + δ) + ε`.
 -/
 
-@[expose] public section
+public section
 
 namespace Float
 
