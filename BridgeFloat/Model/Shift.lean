@@ -108,4 +108,44 @@ theorem div_le_roundedMantissa_shiftRight_exact (M k : Nat) :
     apply Nat.lt_of_mul_lt_mul_right (a := P)
     grind
 
+/-- Shifting by `n + 1` bits shifts by one bit, then by `n` more. -/
+theorem shiftRight_succ' (em : ExtendedMantissa) (n : Nat) :
+    em >>> (n + 1) = shiftRightOne em >>> n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [shiftRight_succ, ih]; rfl
+
+/-- Shifting by `n + 2` bits shifts by two bits, then by `n` more. -/
+theorem shiftRight_add_two (em : ExtendedMantissa) (n : Nat) :
+    em >>> (n + 2) = (em >>> 2) >>> n := by
+  rw [shiftRight_succ', shiftRight_succ']; rfl
+
+/-- The offset that encodes an accuracy in two extra exact bits: an approximation `M` with
+accuracy `acc` has the same residual bits as the exact mantissa `4 * M + acc.offset` shifted right
+by two. -/
+@[expose] def _root_.Float.Model.UnpackedFloat.Accuracy.offset : Accuracy → Nat
+  | .exact => 0
+  | .inexact .lt => 1
+  | .inexact .eq => 2
+  | .inexact .gt => 3
+
+/-- The offset is less than `4`. -/
+theorem _root_.Float.Model.UnpackedFloat.Accuracy.offset_lt (acc : Accuracy) : acc.offset < 4 := by
+  rcases acc with _ | (_ | _ | _) <;> simp [Accuracy.offset]
+
+/-- An inexact accuracy is two more exact bits: `M` with accuracy `acc` is the exact mantissa
+`4 * M + acc.offset` shifted right by two. -/
+theorem ofMantissaAndAccuracy_eq_shiftRight_two (M : Nat) (acc : Accuracy) :
+    ofMantissaAndAccuracy M acc = ofMantissaAndAccuracy (4 * M + acc.offset) .exact >>> 2 := by
+  rcases acc with _ | (_ | _ | _) <;>
+    simp only [ofMantissaAndAccuracy, Accuracy.offset, shiftRight_succ, shiftRight_zero,
+      shiftRightOne, mk.injEq] <;> refine ⟨by lia, ?_, ?_⟩ <;> grind
+
+/-- After `k` shifts of `M` with accuracy `acc`, the rounded mantissa is that of the exact
+mantissa `4 * M + acc.offset` after `k + 2` shifts. -/
+theorem roundedMantissa_shiftRight_eq (M : Nat) (acc : Accuracy) (k : Nat) :
+    (ofMantissaAndAccuracy M acc >>> k).roundedMantissa =
+      (ofMantissaAndAccuracy (4 * M + acc.offset) .exact >>> (k + 2)).roundedMantissa := by
+  rw [shiftRight_add_two, ← ofMantissaAndAccuracy_eq_shiftRight_two]
+
 end Float.Model.UnpackedFloat.ExtendedMantissa

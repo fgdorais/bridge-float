@@ -125,5 +125,51 @@ theorem round_eq (spec : Format) (s : Sign) (M : Nat) (e : Int) :
       (totalExponent M e)).toNat) (e - (e - spec.targetExponent (totalExponent M e)).toNat)
       .exact := rfl
 
+/-- `4 * M + c` with `c < 4` has two more bits than a positive `M`. -/
+theorem log2_four_mul_add (M c : Nat) (hM : 0 < M) (hc : c < 4) :
+    (4 * M + c).log2 = M.log2 + 2 := by
+  have h0 : 4 * M + c ≠ 0 := by lia
+  have hL1 := Nat.lt_log2_self (n := M)
+  have hL2 := Nat.log2_self_le (Nat.ne_of_gt hM)
+  apply Nat.le_antisymm
+  · apply Nat.le_of_lt_succ
+    rw [Nat.log2_lt h0, Nat.pow_succ, Nat.pow_succ, Nat.pow_succ]
+    rw [Nat.pow_succ] at hL1; lia
+  · rw [Nat.le_log2 h0, Nat.pow_succ, Nat.pow_succ]; lia
+
+/-- Two extra exact bits leave the target exponent unchanged, as long as rounding only drops
+bits. -/
+theorem targetExponent_four_mul_add (spec : Format) (M c : Nat) (e : Int) (hc : c < 4)
+    (hN : 0 < 4 * M + c) (he : e ≤ spec.targetExponent (totalExponent M e)) :
+    spec.targetExponent (totalExponent (4 * M + c) (e - 2)) =
+      spec.targetExponent (totalExponent M e) := by
+  have hp := spec.two_le_mantissaBits
+  rcases Nat.eq_zero_or_pos M with hM | hM
+  · subst hM
+    have hc' : c.log2 ≤ 1 := by
+      apply Nat.le_of_lt_succ; rw [Nat.log2_lt (by lia)]; lia
+    simp only [Format.targetExponent, totalExponent, Nat.mul_zero, Nat.zero_add,
+      Nat.log2_zero] at he ⊢
+    lia
+  · simp only [Format.targetExponent, totalExponent, log2_four_mul_add M c hM hc]
+    lia
+
+/-- Rounding `M` with accuracy `acc` is rounding the exact mantissa `4 * M + acc.offset` two bits
+further down, as long as rounding only drops bits. -/
+theorem roundWithAccuracy_eq_exact (spec : Format) (s : Sign) (M : Nat) (e : Int) (acc : Accuracy)
+    (hN : 0 < 4 * M + acc.offset) (he : e ≤ spec.targetExponent (totalExponent M e)) :
+    roundWithAccuracy spec s M e acc =
+      roundWithAccuracy spec s (4 * M + acc.offset) (e - 2) .exact := by
+  have ht := targetExponent_four_mul_add spec M acc.offset e acc.offset_lt hN he
+  have hs : shiftToTargetExponent spec M e acc =
+      shiftToTargetExponent spec (4 * M + acc.offset) (e - 2) .exact := by
+    simp only [shiftToTargetExponent, shiftToExponent, ht]
+    generalize spec.targetExponent (totalExponent M e) = t at he
+    have hk : (t - (e - 2)).toNat = (t - e).toNat + 2 := by lia
+    rw [hk, ExtendedMantissa.shiftRight_add_two,
+      ← ExtendedMantissa.ofMantissaAndAccuracy_eq_shiftRight_two]
+    congr 1; lia
+  simp only [roundWithAccuracy]; rw [hs]
+
 end UnpackedFloat
 end Float.Model
