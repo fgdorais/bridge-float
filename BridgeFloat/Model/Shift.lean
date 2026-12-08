@@ -1,0 +1,111 @@
+/-
+Copyright © 2026 François G. Dorais. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+/-!
+# Shifting extended mantissas
+
+Core's `Float.Model` rounds by shifting an `ExtendedMantissa` right one bit at a time, keeping a
+round bit and a sticky bit. Starting from an exact mantissa `M`, after `k` shifts the mantissa is
+`M / 2 ^ k`, the round bit is bit `k - 1` of `M`, and the sticky bit says whether a lower bit is
+set. The rounded mantissa `R` is then within half a unit of `M / 2 ^ k`:
+`R * 2 ^ k ≤ M + 2 ^ k / 2` and `M ≤ R * 2 ^ k + 2 ^ k / 2`.
+-/
+
+public section
+
+namespace Float.Model.UnpackedFloat.ExtendedMantissa
+
+/-- Shifting by zero bits does nothing. -/
+theorem shiftRight_zero (em : ExtendedMantissa) : em >>> 0 = em := rfl
+
+/-- Shifting by `n + 1` bits shifts by `n` bits, then by one more. -/
+theorem shiftRight_succ (em : ExtendedMantissa) (n : Nat) :
+    em >>> (n + 1) = shiftRightOne (em >>> n) := rfl
+
+/-- After `n` shifts the mantissa is the old one divided by `2 ^ n`. -/
+theorem mantissa_shiftRight (em : ExtendedMantissa) (n : Nat) :
+    (em >>> n).mantissa = em.mantissa / 2 ^ n := by
+  induction n with
+  | zero => simp [shiftRight_zero]
+  | succ n ih =>
+    rw [shiftRight_succ]
+    simp only [shiftRightOne, ih, Nat.pow_succ, Nat.div_div_eq_div_mul]
+
+/-- After `n + 1` shifts the round bit is bit `n` of the old mantissa. -/
+theorem roundBit_shiftRight_succ (em : ExtendedMantissa) (n : Nat) :
+    (em >>> (n + 1)).roundBit = (em.mantissa / 2 ^ n % 2 != 0) := by
+  rw [shiftRight_succ]; simp only [shiftRightOne, mantissa_shiftRight]
+
+/-- Starting from an exact mantissa `M`, after `n + 1` shifts the sticky bit says whether
+`M % 2 ^ n ≠ 0`. -/
+theorem stickyBit_shiftRight_succ_exact (M n : Nat) :
+    (ofMantissaAndAccuracy M .exact >>> (n + 1)).stickyBit = (M % 2 ^ n != 0) := by
+  induction n with
+  | zero =>
+    simp [shiftRight_succ, shiftRight_zero, shiftRightOne, ofMantissaAndAccuracy, Nat.mod_one]
+  | succ n ih =>
+    rw [shiftRight_succ]
+    simp only [shiftRightOne, ih, roundBit_shiftRight_succ]
+    have := Nat.mod_pow_succ (b := 2) (x := M) (k := n)
+    simp only [ofMantissaAndAccuracy] at *
+    cases h : M / 2 ^ n % 2 == 0 <;> simp_all <;> grind
+
+/-- Starting from an exact mantissa `M`, after `k` shifts the rounded mantissa `R` is within half
+a unit of `M / 2 ^ k`. -/
+theorem roundedMantissa_shiftRight_exact (M k : Nat) :
+    ((ofMantissaAndAccuracy M .exact) >>> k).roundedMantissa * 2 ^ k ≤ M + 2 ^ k / 2 ∧
+    M ≤ ((ofMantissaAndAccuracy M .exact) >>> k).roundedMantissa * 2 ^ k + 2 ^ k / 2 := by
+  cases k with
+  | zero =>
+    simp [shiftRight_zero, roundedMantissa, accuracy, ofMantissaAndAccuracy,
+      Accuracy.roundToNearestEven]
+  | succ k =>
+    have hm := mantissa_shiftRight (ofMantissaAndAccuracy M .exact) (k + 1)
+    have hr := roundBit_shiftRight_succ (ofMantissaAndAccuracy M .exact) k
+    have hs := stickyBit_shiftRight_succ_exact M k
+    generalize ofMantissaAndAccuracy M .exact >>> (k + 1) = em at hm hr hs ⊢
+    obtain ⟨q, b, s⟩ := em
+    simp only [ofMantissaAndAccuracy] at hm hr hs
+    have h1 := Nat.mod_pow_succ (b := 2) (x := M) (k := k)
+    have h2 := Nat.div_add_mod M (2 ^ (k + 1))
+    have h3 : 2 ^ (k + 1) / 2 = 2 ^ k := by rw [Nat.pow_succ, Nat.mul_div_cancel _ (by decide)]
+    have h4 : M / 2 ^ k % 2 < 2 := Nat.mod_lt _ (by decide)
+    have h5 : M % 2 ^ k < 2 ^ k := Nat.mod_lt _ (Nat.two_pow_pos k)
+    rw [h3]
+    subst hm
+    have h6 : 2 ^ (k + 1) = 2 ^ k * 2 := Nat.pow_succ ..
+    cases b <;> cases s <;>
+      simp only [roundedMantissa, accuracy, Accuracy.roundToNearestEven] at * <;>
+      (rw [h6] at h2 ⊢; rw [h6] at h3
+       have h7 := Nat.mod_two_eq_zero_or_one (M / (2 ^ k * 2))
+       generalize M / (2 ^ k * 2) = q at *
+       generalize M / 2 ^ k % 2 = b at *
+       generalize M % 2 ^ k = s at *
+       generalize 2 ^ k = P at *
+       rcases h7 with h7 | h7 <;> rw [h7] at * <;> grind)
+
+/-- Rounding after `k` shifts gives `M / 2 ^ k` or one more. -/
+theorem div_le_roundedMantissa_shiftRight_exact (M k : Nat) :
+    M / 2 ^ k ≤ ((ofMantissaAndAccuracy M .exact) >>> k).roundedMantissa ∧
+    ((ofMantissaAndAccuracy M .exact) >>> k).roundedMantissa ≤ M / 2 ^ k + 1 := by
+  have ⟨h1, h2⟩ := roundedMantissa_shiftRight_exact M k
+  generalize ((ofMantissaAndAccuracy M .exact) >>> k).roundedMantissa = R at *
+  have hP := Nat.two_pow_pos k
+  have h3 := Nat.div_add_mod M (2 ^ k)
+  have h4 := Nat.mod_lt M hP
+  have h5 : 2 ^ k / 2 < 2 ^ k := Nat.div_lt_self hP (by decide)
+  generalize M / 2 ^ k = q at *
+  generalize M % 2 ^ k = r at *
+  generalize 2 ^ k = P at *
+  constructor
+  · apply Nat.le_of_lt_succ
+    apply Nat.lt_of_mul_lt_mul_right (a := P)
+    grind
+  · apply Nat.le_of_lt_succ
+    apply Nat.lt_of_mul_lt_mul_right (a := P)
+    grind
+
+end Float.Model.UnpackedFloat.ExtendedMantissa
