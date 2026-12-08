@@ -6,6 +6,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import BridgeFloat.Float32
+public import BridgeFloat.Real.Hypot
 public import BatteriesComplexFloat.ComplexFloat32.Scalar
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
@@ -691,6 +692,122 @@ theorem abs_toReal_ldexp_sub_le' {x : Float32} {n : Int} (h : (ldexp x n).isFini
       _ ≤ _ := by
           rw [two_zpow_mul_two_zpow]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   · exact h'
+
+
+/-- The literal `2` is `2`. -/
+theorem toReal_two : (2 : Float32).toReal = 2 := by
+  rw [show (2 : Float32) = twoPow 1 from rfl, toReal_twoPow 1 (by norm_num) (by norm_num)]
+  norm_num
+
+/-- `hypotCore a b` is within `1.6 u` of `√(a ^ 2 + b ^ 2)` when `0 ≤ b ≤ a` and
+`2 ^ (-59) ≤ a ≤ 2 ^ 50`. -/
+theorem abs_hypotCore_sub_le {a b : Float32} (h : (hypotCore a b).isFinite) (hb : 0 ≤ b.toReal)
+    (hba : b.toReal ≤ a.toReal) (ha₁ : 2 ^ (-59 : Int) ≤ a.toReal)
+    (ha₂ : a.toReal ≤ 2 ^ (50 : Int)) :
+    |(hypotCore a b).toReal - √(a.toReal * a.toReal + b.toReal * b.toReal)| ≤
+      8 / 5 * (2 ^ (-24 : Int) * √(a.toReal * a.toReal + b.toReal * b.toReal)) := by
+  simp only [hypotCore] at h ⊢
+  have hu : (0 : ℝ) ≤ 2 ^ (-24 : Int) := by positivity
+  have hη : (0 : ℝ) ≤ 2 ^ (-150 : Int) := by positivity
+  have hu1 : (2 : ℝ) ^ (-24 : Int) ≤ 1 / 1048576 := by
+    rw [show (1 / 1048576 : ℝ) = 2 ^ (-20 : Int) by norm_num]
+    exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  have ha0 : 0 ≤ a.toReal := hb.trans hba
+  -- `η` is tiny next to `a` and `a ^ 2`
+  have hη₁ : 2 ^ (-150 : Int) ≤ 2 ^ (-24 : Int) * (a.toReal * a.toReal) / 256 := by
+    have h1 : (2 : ℝ) ^ (-150 : Int) * 256 ≤
+        2 ^ (-24 : Int) * (2 ^ (-59 : Int) * 2 ^ (-59 : Int)) := by
+      rw [show (256 : ℝ) = 2 ^ (8 : Int) by norm_num, two_zpow_mul_two_zpow,
+        two_zpow_mul_two_zpow, two_zpow_mul_two_zpow]
+      exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    have h2 := mul_le_mul ha₁ ha₁ (by positivity) ha0
+    have h3 := mul_le_mul_of_nonneg_left h2 hu
+    rw [le_div_iff₀ (by norm_num)]
+    generalize (2 : ℝ) ^ (-150 : Int) = η at *
+    generalize (2 : ℝ) ^ (-24 : Int) * (2 ^ (-59 : Int) * 2 ^ (-59 : Int)) = c at *
+    linarith
+  have hη₂ : 2 ^ (-150 : Int) ≤ 2 ^ (-24 : Int) * a.toReal / 256 := by
+    have h1 : (2 : ℝ) ^ (-150 : Int) * 256 ≤ 2 ^ (-24 : Int) * 2 ^ (-59 : Int) := by
+      rw [show (256 : ℝ) = 2 ^ (8 : Int) by norm_num, two_zpow_mul_two_zpow,
+        two_zpow_mul_two_zpow]
+      exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    have h3 := mul_le_mul_of_nonneg_left ha₁ hu
+    rw [le_div_iff₀ (by norm_num)]
+    generalize (2 : ℝ) ^ (-150 : Int) = η at *
+    generalize (2 : ℝ) ^ (-24 : Int) * 2 ^ (-59 : Int) = c at *
+    linarith
+  -- the square root
+  obtain ⟨fH, fy, e₁₄⟩ := abs_toReal_sub_sub_le _ _ h
+  obtain ⟨fq, hq0, e₃⟩ := abs_toReal_sqrt_sub_le _ fH
+  obtain ⟨-, -, fs, e₂⟩ := abs_toReal_fma_sub_le _ _ _ fq
+  obtain ⟨-, -, e₁⟩ := abs_toReal_mul_sub_le _ _ fs
+  have e₁' := abs_le_add_of_or hu hη e₁
+  have e₂' := abs_le_add_of_or hu hη e₂
+  rw [abs_mul_self] at e₁'
+  have e₃' : |(sqrt (Float32.fma a a (b * b))).toReal - √(Float32.fma a a (b * b)).toReal| ≤
+      2 ^ (-24 : Int) * √(Float32.fma a a (b * b)).toReal + 2 ^ (-150 : Int) := by
+    rcases e₃ with e | e
+    · linarith
+    · have := mul_nonneg hu (Real.sqrt_nonneg (Float32.fma a a (b * b)).toReal); linarith
+  have hA := abs_hypot_sqrt_sub_le hu hu1 hb hba hη hη₁ hη₂ e₁' e₂' hq0 e₃'
+  simp only [mulErr] at fy e₁₄ ⊢
+  generalize sqrt (Float32.fma a a (b * b)) = H at *
+  have hr0 : 0 ≤ √(a.toReal * a.toReal + b.toReal * b.toReal) := Real.sqrt_nonneg _
+  have hra : a.toReal ≤ √(a.toReal * a.toReal + b.toReal * b.toReal) :=
+    Real.le_sqrt_of_sq_le (by linarith only [mul_self_nonneg b.toReal, sq a.toReal])
+  have hr2 : √(a.toReal * a.toReal + b.toReal * b.toReal) *
+      √(a.toReal * a.toReal + b.toReal * b.toReal) = a.toReal * a.toReal + b.toReal * b.toReal :=
+    Real.mul_self_sqrt (by positivity)
+  have hr2a : √(a.toReal * a.toReal + b.toReal * b.toReal) ≤ 2 * a.toReal := by
+    calc √(a.toReal * a.toReal + b.toReal * b.toReal)
+        ≤ √((2 * a.toReal) * (2 * a.toReal)) := Real.sqrt_le_sqrt (by
+          have := mul_le_mul hba hba hb ha0
+          linarith only [this, mul_self_nonneg a.toReal])
+      _ = 2 * a.toReal := Real.sqrt_mul_self (by linarith)
+  generalize √(a.toReal * a.toReal + b.toReal * b.toReal) = r at *
+  -- the denominator `2 H` is finite
+  have hH2 : |2 * H.toReal| ≤ 2 ^ (127 : Int) := by
+    have hu4 : 4 * 2 ^ (-24 : Int) * r ≤ r := by
+      have := mul_le_mul_of_nonneg_right hu1 hr0
+      generalize (2 : ℝ) ^ (-24 : Int) = u at this ⊢
+      linarith only [this, hr0]
+    have hm : (2 : ℝ) ^ (50 : Int) * 8 ≤ 2 ^ (127 : Int) := by
+      rw [show (8 : ℝ) = 2 ^ (3 : Int) by norm_num, two_zpow_mul_two_zpow]
+      exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    rw [abs_le] at hA ⊢
+    generalize (2 : ℝ) ^ (50 : Int) = M at *
+    generalize (2 : ℝ) ^ (127 : Int) = T at *
+    generalize (2 : ℝ) ^ (-24 : Int) = u at *
+    generalize (2 : ℝ) ^ (-150 : Int) = η at *
+    constructor <;> nlinarith
+  have fd : (2 * H).isFinite := isFinite_mul_of_abs_le (by decide) fH (by rwa [toReal_two])
+  obtain ⟨fx, -, e₁₃⟩ := abs_toReal_div_sub_le _ _ fy fd
+  obtain ⟨-, -, e₁₂⟩ := abs_toReal_mul_sub_le _ _ fd
+  rw [toReal_two] at e₁₂
+  obtain ⟨f₃, fea, e₁₁⟩ := abs_toReal_sub_sub_le _ _ fx
+  obtain ⟨f₂, feh, e₁₀⟩ := abs_toReal_add_sub_le _ _ f₃
+  obtain ⟨-, -, f₁, e₇⟩ := abs_toReal_fma_sub_le _ _ _ f₂
+  obtain ⟨fhh, faa, e₆⟩ := abs_toReal_sub_sub_le _ _ f₁
+  obtain ⟨-, -, e₄⟩ := abs_toReal_mul_sub_le _ _ fhh
+  obtain ⟨-, -, e₅⟩ := abs_toReal_mul_sub_le _ _ faa
+  obtain ⟨-, -, -, e₈⟩ := abs_toReal_fma_sub_le _ _ _ feh
+  obtain ⟨-, -, -, e₉⟩ := abs_toReal_fma_sub_le _ _ _ fea
+  simp only [toReal_neg] at e₇ e₈ e₉
+  have e₄' := abs_le_add_of_or hu hη e₄
+  have e₅' := abs_le_add_of_or hu hη e₅
+  rw [abs_mul_self] at e₄' e₅'
+  have hB := abs_hypot_corr_sub_le hu hu1 hη hr0 hr2 ?_ hA e₄' e₅' e₆
+    (abs_le_add_of_or hu hη e₇) (abs_le_add_of_or hu hη e₈) (abs_le_add_of_or hu hη e₉) e₁₀ e₁₁
+  · have hr : 0 < r := lt_of_lt_of_le (lt_of_lt_of_le (by positivity) ha₁) hra
+    have hηr₁ : 2 ^ (-150 : Int) ≤ 2 ^ (-24 : Int) * (r * r) / 256 := hη₁.trans (by
+      have := mul_le_mul hra hra ha0 hr0
+      gcongr)
+    have hηr₂ : 2 ^ (-150 : Int) ≤ 2 ^ (-24 : Int) * r / 256 := hη₂.trans (by gcongr)
+    exact abs_hypot_final_sub_le hu hu1 hη hr hηr₁ hηr₂ hA hB (abs_le_add_of_or hu hη e₁₂)
+      (abs_le_add_of_or hu hη e₁₃) e₁₄
+  · exact hη₁.trans (by
+      have := mul_le_mul hra hra ha0 hr0
+      gcongr)
 
 
 end Float32
