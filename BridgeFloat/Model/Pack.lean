@@ -174,4 +174,34 @@ theorem unpack_pack_overflow (spec : Format) (s : Sign) (m : Nat) (e : Int) (hm 
       (e + spec.exponentBias + spec.mantissaBitsWithoutImplicit).toNat + 1) :
     unpack spec (pack spec (.finite s m e hm)) = .infinity s := by
   simp [pack, ho, packedInfinity, unpack, unpackSign_packComponents, Sign.ofBitVec_toBitVec]
+
+/-- The exponent of a finite float unpacked from a bit pattern is at most
+`2 ^ (exponentBits - 1) - mantissaBits`. -/
+theorem exponent_le_of_unpack {spec : Format} {b : BitVec spec.numBits} {s : Sign} {m : Nat}
+    {e : Int} {hm : 0 < m} (h : unpack spec b = .finite s m e hm) :
+    e + spec.mantissaBits ≤ 2 ^ (spec.exponentBits - 1) := by
+  have hB : 2 ^ spec.exponentBits = 2 * 2 ^ (spec.exponentBits - 1) := by
+    rw [← Nat.pow_succ']; congr 1; have := spec.he; lia
+  have hB2 : 2 ≤ 2 ^ (spec.exponentBits - 1) := by
+    have := spec.he
+    calc 2 = 2 ^ 1 := rfl
+      _ ≤ _ := Nat.pow_le_pow_right (by decide) (by lia)
+  have hlt := (unpackExponent b).isLt
+  simp only [unpack] at h
+  split at h
+  · split at h <;> cases h
+  · rename_i hne
+    have hne' : (unpackExponent b).toNat ≠ 2 ^ spec.exponentBits - 1 := by
+      intro h'; apply hne; apply BitVec.eq_of_toNat_eq
+      rw [h', BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        simp only [Format.exponentBias, Format.mantissaBits]
+        lia
+    · cases h
+      simp only [Format.exponentBias, Format.mantissaBits]
+      lia
+
 end Float.Model.UnpackedFloat

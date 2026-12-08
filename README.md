@@ -13,13 +13,19 @@ models. This library proves, from the models themselves:
 - exact operations: negation, absolute value, scaling by a power of two without underflow, and
   the error-free product `fma a b (-(a * b)) = a * b - fl(a * b)`;
 - that `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values on finite floats;
+- the range of floats (`|x| < 2 ^ 1024`, and `|x| ≥ 2 ^ (-1074)` unless zero) and that a product
+  of finite floats at most `2 ^ 1023` in absolute value does not overflow;
+- for the `Float` helpers of batteries-complex-float: `twoPow n = 2 ^ n`, `ldexp` exact or with
+  relative error `u` or absolute error `2 η`, and the bounds `2 ^ e ≤ |x| < 2 ^ (e + 1)` of
+  `exponent? x = some e`;
 - for `ComplexFloat` and `ComplexFloat32` from
   [batteries-complex-float](https://github.com/fgdorais/batteries-complex-float): `toComplex`,
   exact negation and conjugation, and error bounds for each part of `+`, `-` and `*`.
 
-`BridgeFloat/Float32.lean` and `BridgeFloat/ComplexFloat32.lean` are generated from
-`BridgeFloat/Float.lean` and `BridgeFloat/ComplexFloat.lean` by `python3 scripts/generate.py`;
-edit the `Float` files and rerun the script.
+`BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean` and `BridgeFloat/ComplexFloat32.lean`
+are generated from `BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean` and
+`BridgeFloat/ComplexFloat.lean` by `python3 scripts/generate.py`; edit the `Float` files and
+rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 

@@ -1,0 +1,606 @@
+/-
+Copyright © 2026 François G. Dorais. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import BridgeFloat.Float
+public import BatteriesComplexFloat.ComplexFloat.Scalar
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+
+/-!
+# Scalar helpers of `ComplexFloat`
+
+Lemmas about the `Float` helpers that batteries-complex-float builds from bit patterns:
+
+* `twoPow n` is `2 ^ n` for `-1022 ≤ n ≤ 1023`;
+* `ldexp x n` is exact when `n ≥ 0` or the result is at least `2 ^ (-1022)`, and otherwise has
+  relative error at most `2 ^ (-53)` or absolute error at most `2 ^ (-1074)`;
+* `exponent? x` is `some e` with `2 ^ e ≤ |x| < 2 ^ (e + 1)` when `x` is finite and non-zero, and
+  `none` otherwise.
+-/
+
+public section
+
+open Float.Model Float.Model.UnpackedFloat BridgeFloat
+
+namespace Float
+
+/-- The biased exponent field of a bit pattern. -/
+theorem toNat_exponentField (b : UInt64) :
+    ((b >>> 52) &&& 0x7FF).toNat = (unpackExponent (spec := .binary64) b.toBitVec).toNat := by
+  simp only [UInt64.toNat_and, UInt64.toNat_shiftRight, unpackExponent, BitVec.extractLsb'_toNat]
+  exact Nat.and_two_pow_sub_one_eq_mod _ 11
+
+/-- The bit pattern of `twoPow n` unpacks to `2 ^ 52 * 2 ^ (n - 52)`. -/
+theorem unpack_twoPow_bits (n : Int) (h1 : -1022 ≤ n) (h2 : n ≤ 1023) :
+    UnpackedFloat.unpack .binary64 ((n + 1023).toNat.toUInt64 <<< 52).toBitVec =
+      .finite .positive (2 ^ 52) (n - 52) (by decide) := by
+  generalize hb : ((n + 1023).toNat.toUInt64 <<< 52).toBitVec = b
+  have hk : b.toNat = (n + 1023).toNat * 2 ^ 52 := by
+    subst hb
+    simp [Nat.toUInt64, Nat.shiftLeft_eq]
+    have : (n + 1023).toNat ≤ 2046 := by lia
+    lia
+  have hm : (unpackMantissa (spec := .binary64) b).toNat = 0 := by
+    simp [unpackMantissa, hk]
+  have he : (unpackExponent (spec := .binary64) b).toNat = (n + 1023).toNat := by
+    simp [unpackExponent, hk, Nat.shiftRight_eq_div_pow]
+    lia
+  have hs : (unpackSign (spec := .binary64) b).toNat = 0 := by
+    simp [unpackSign, hk, Nat.shiftRight_eq_div_pow]
+    lia
+  have hm0 : unpackMantissa (spec := .binary64) b = 0#_ := BitVec.eq_of_toNat_eq hm
+  have he1 : unpackExponent (spec := .binary64) b ≠ -1#_ := by
+    intro h; have := congrArg BitVec.toNat h; rw [he] at this; simp at this; lia
+  have he0 : unpackExponent (spec := .binary64) b ≠ 0#_ := by
+    intro h; have := congrArg BitVec.toNat h; rw [he] at this; simp at this; lia
+  have hs0 : unpackSign (spec := .binary64) b = 0#_ := BitVec.eq_of_toNat_eq hs
+  simp only [UnpackedFloat.unpack, he1, he0, ↓reduceIte, hm0, hs0, he]
+  congr 1
+  · simp [Format.exponentBias]; lia
+
+/-- The unpacked model of `ofBits a` is the unpacked bit pattern. -/
+theorem toModel_unpack_ofBits (a : UInt64) :
+    (ofBits a).toModel.unpack = UnpackedFloat.unpack .binary64 a.toBitVec := by
+  show (Float.Model.ofBits a).unpack = _
+  rw [Float.Model.ofBits, toModel_unpack_pack, UnpackedFloat.unpack_pack_unpack]
+
+/-- The unpacked model of `twoPow n`. -/
+theorem toModel_unpack_twoPow (n : Int) (h1 : -1022 ≤ n) (h2 : n ≤ 1023) :
+    (twoPow n).toModel.unpack = .finite .positive (2 ^ 52) (n - 52) (by decide) := by
+  rw [twoPow, toModel_unpack_ofBits, unpack_twoPow_bits n h1 h2]
+
+/-- `twoPow n` is `2 ^ n` for `-1022 ≤ n ≤ 1023`. -/
+theorem toReal_twoPow (n : Int) (h1 : -1022 ≤ n) (h2 : n ≤ 1023) :
+    (twoPow n).toReal = 2 ^ n := by
+  rw [toReal_eq_toReal_unpack, toModel_unpack_twoPow n h1 h2, toReal_finite]
+  simp [Sign.applyReal]
+  rw [show (2:ℝ) ^ n = 2 ^ (52 : Int) * 2 ^ (n - 52) by rw [← zpow_add₀ two_ne_zero]; congr 1; lia]
+  norm_num
+
+/-- `twoPow n` is finite for `-1022 ≤ n ≤ 1023`. -/
+theorem isFinite_twoPow (n : Int) (h1 : -1022 ≤ n) (h2 : n ≤ 1023) :
+    (twoPow n).isFinite := by
+  show (twoPow n).toModel.unpack.isFinite
+  rw [toModel_unpack_twoPow n h1 h2]; rfl
+
+/-- Multiplying by `twoPow k` is exact when `k ≥ 0` or the result is at least `2 ^ (-1022)`. -/
+theorem toReal_mul_twoPow {x : Float} {k : Int} (h : (x * twoPow k).isFinite)
+    (hk₁ : -1022 ≤ k) (hk₂ : k ≤ 1023) (hk : 0 ≤ k ∨ 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ k|) :
+    (x * twoPow k).toReal = x.toReal * 2 ^ k :=
+  toReal_mul_of_eq_two_zpow h (toReal_twoPow k hk₁ hk₂) hk
+
+/-- Multiplying by `twoPow k` has relative error at most `2 ^ (-53)` or absolute error at most
+`2 ^ (-1075)`. -/
+theorem abs_toReal_mul_twoPow_sub_le {x : Float} {k : Int} (h : (x * twoPow k).isFinite)
+    (hk₁ : -1022 ≤ k) (hk₂ : k ≤ 1023) :
+    |(x * twoPow k).toReal - x.toReal * 2 ^ k| ≤ 2 ^ (-53 : Int) * |x.toReal * 2 ^ k| ∨
+      |(x * twoPow k).toReal - x.toReal * 2 ^ k| ≤ 2 ^ (-1075 : Int) := by
+  have := (abs_toReal_mul_sub_le x _ h).2.2
+  rwa [toReal_twoPow k hk₁ hk₂] at this
+
+/-- A product with `twoPow k` below `2 ^ (-1022)` has absolute error at most `2 ^ (-1075)`. -/
+theorem abs_toReal_mul_twoPow_sub_le_of_lt {x : Float} {k : Int} (h : (x * twoPow k).isFinite)
+    (hk₁ : -1022 ≤ k) (hk₂ : k ≤ 1023) (hs : |x.toReal * 2 ^ k| < 2 ^ (-1022 : Int)) :
+    |(x * twoPow k).toReal - x.toReal * 2 ^ k| ≤ 2 ^ (-1075 : Int) := by
+  rcases abs_toReal_mul_twoPow_sub_le h hk₁ hk₂ with h' | h'
+  · refine h'.trans ?_
+    calc (2 : ℝ) ^ (-53 : Int) * |x.toReal * 2 ^ k| ≤ 2 ^ (-53 : Int) * 2 ^ (-1022 : Int) := by
+          gcongr
+      _ = 2 ^ (-1075 : Int) := by rw [← zpow_add₀ two_ne_zero]; norm_num
+  · exact h'
+
+/-- `ldexp x n` is exact when `n ≥ 0` or the result is at least `2 ^ (-1022)`. -/
+theorem toReal_ldexp {x : Float} {n : Int} (h : (ldexp x n).isFinite)
+    (hn : 0 ≤ n ∨ 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ n|) :
+    (ldexp x n).toReal = x.toReal * 2 ^ n := by
+  unfold ldexp at h ⊢
+  by_cases h₁ : n > 1023
+  · simp only [h₁, ↓reduceIte] at h ⊢
+    by_cases h₂ : n - 1023 > 1023
+    · simp only [h₂, ↓reduceIte] at h ⊢
+      have hx₂ := (isFinite_of_isFinite_mul h).1
+      have hx₁ := (isFinite_of_isFinite_mul hx₂).1
+      rw [toReal_mul_twoPow h (by lia) (by lia) (.inl (by lia)),
+        toReal_mul_twoPow hx₂ (by lia) (by lia) (.inl (by lia)),
+        toReal_mul_twoPow hx₁ (by lia) (by lia) (.inl (by lia)), mul_assoc, mul_assoc,
+        two_zpow_mul_two_zpow, two_zpow_mul_two_zpow]
+      by_cases h₃ : n - 1023 - 1023 ≤ 1023
+      · congr 2; lia
+      · -- the result would overflow unless `x = 0`
+        have hm : min (n - 1023 - 1023) 1023 = 1023 := by lia
+        rw [hm]
+        by_cases hx : x.toReal = 0
+        · simp [hx]
+        · exfalso
+          rw [hm] at h
+          have hr := abs_toReal_lt (x * twoPow 1023 * twoPow 1023 * twoPow 1023)
+          rw [toReal_mul_twoPow h (by lia) (by lia) (.inl (by lia)),
+            toReal_mul_twoPow hx₂ (by lia) (by lia) (.inl (by lia)),
+            toReal_mul_twoPow hx₁ (by lia) (by lia) (.inl (by lia)), mul_assoc, mul_assoc,
+            two_zpow_mul_two_zpow, two_zpow_mul_two_zpow, abs_mul,
+            abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) _)] at hr
+          have := le_abs_toReal x hx
+          have : (2 : ℝ) ^ (1024 : Int) ≤ |x.toReal| * 2 ^ (1023 + (1023 + 1023) : Int) :=
+            calc (2 : ℝ) ^ (1024 : Int) ≤ 2 ^ (-1074 : Int) * 2 ^ (1023 + (1023 + 1023) : Int) := by
+                  rw [two_zpow_mul_two_zpow]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+              _ ≤ _ := by gcongr
+          linarith
+    · simp only [h₂, ↓reduceIte] at h ⊢
+      have hx₁ := (isFinite_of_isFinite_mul h).1
+      rw [toReal_mul_twoPow h (by lia) (by lia) (.inl (by lia)),
+        toReal_mul_twoPow hx₁ (by lia) (by lia) (.inl (by lia)), mul_assoc,
+        two_zpow_mul_two_zpow]
+      congr 2; lia
+  · simp only [h₁, ↓reduceIte] at h ⊢
+    by_cases h₃ : n < -1022
+    · simp only [h₃, ↓reduceIte] at h ⊢
+      have hn' : 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ n| := hn.resolve_left (by lia)
+      -- every intermediate product is at least the final one
+      have hge : ∀ k : Int, n ≤ k → 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ k| := fun k hk => by
+        refine hn'.trans ?_
+        rw [abs_mul, abs_mul]; gcongr
+        · norm_num
+      by_cases h₄ : n + 969 < -1022
+      · simp only [h₄, ↓reduceIte] at h ⊢
+        have hx₂ := (isFinite_of_isFinite_mul h).1
+        have hx₁ := (isFinite_of_isFinite_mul hx₂).1
+        by_cases h₅ : -1022 ≤ n + 969 + 969
+        · have hm : max (n + 969 + 969) (-1022) = n + 969 + 969 := by lia
+          rw [hm] at h ⊢
+          have e₁ : (x * twoPow (-969)).toReal = x.toReal * 2 ^ (-969 : Int) :=
+            toReal_mul_twoPow hx₁ (by lia) (by lia) (.inr (hge _ (by lia)))
+          have e₂ : (x * twoPow (-969) * twoPow (-969)).toReal =
+              x.toReal * 2 ^ (-969 + -969 : Int) := by
+            rw [toReal_mul_twoPow hx₂ (by lia) (by lia)
+              (.inr (by rw [e₁, mul_assoc, two_zpow_mul_two_zpow]; exact hge _ (by lia))),
+              e₁, mul_assoc, two_zpow_mul_two_zpow]
+          rw [toReal_mul_twoPow h (by lia) (by lia)
+              (.inr (by rw [e₂, mul_assoc, two_zpow_mul_two_zpow]; exact hge _ (by lia))),
+            e₂, mul_assoc, two_zpow_mul_two_zpow]
+          congr 2; lia
+        · -- the result would be below `2 ^ (-1022)`
+          exfalso
+          have hr := abs_toReal_lt x
+          have : |x.toReal * 2 ^ n| < 2 ^ (-1022 : Int) := by
+            rw [abs_mul, abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) _)]
+            calc |x.toReal| * 2 ^ n < 2 ^ (1024 : Int) * 2 ^ n := by gcongr
+              _ = 2 ^ (1024 + n) := two_zpow_mul_two_zpow _ _
+              _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by lia)
+          linarith
+      · simp only [h₄, ↓reduceIte] at h ⊢
+        have hx₁ := (isFinite_of_isFinite_mul h).1
+        have e₁ : (x * twoPow (-969)).toReal = x.toReal * 2 ^ (-969 : Int) :=
+          toReal_mul_twoPow hx₁ (by lia) (by lia) (.inr (hge _ (by lia)))
+        rw [toReal_mul_twoPow h (by lia) (by lia)
+            (.inr (by rw [e₁, mul_assoc, two_zpow_mul_two_zpow]; exact hge _ (by lia))),
+          e₁, mul_assoc, two_zpow_mul_two_zpow]
+        congr 2; lia
+    · simp only [h₃, ↓reduceIte] at h ⊢
+      exact toReal_mul_twoPow h (by lia) (by lia) hn
+
+/-- The combined form of `abs_toReal_mul_twoPow_sub_le`. -/
+theorem abs_toReal_mul_twoPow_sub_le' {x : Float} {k : Int} (h : (x * twoPow k).isFinite)
+    (hk₁ : -1022 ≤ k) (hk₂ : k ≤ 1023) :
+    |(x * twoPow k).toReal - x.toReal * 2 ^ k| ≤
+      2 ^ (-53 : Int) * |x.toReal * 2 ^ k| + 2 ^ (-1075 : Int) := by
+  rcases abs_toReal_mul_twoPow_sub_le h hk₁ hk₂ with h' | h'
+  · linarith [zpow_pos (by norm_num : (0 : ℝ) < 2) (-1075 : Int)]
+  · linarith [abs_nonneg (x.toReal * 2 ^ k),
+      mul_nonneg (zpow_pos (by norm_num : (0 : ℝ) < 2) (-53 : Int)).le
+        (abs_nonneg (x.toReal * 2 ^ k))]
+
+/-- Rounding `y * 2 ^ k`, for `y` within `a` of `b` and `k ≤ K`. -/
+theorem abs_toReal_mul_twoPow_sub_le_of_near {y : Float} {k K : Int} {b a : ℝ}
+    (h : (y * twoPow k).isFinite) (hk₁ : -1022 ≤ k) (hk₂ : k ≤ K) (hK : K ≤ 1023)
+    (hab : |y.toReal - b| ≤ a) :
+    |(y * twoPow k).toReal - b * 2 ^ k| ≤
+      2 ^ (-53 : Int) * ((|b| + a) * 2 ^ K) + 2 ^ (-1075 : Int) + a * 2 ^ K := by
+  have hr := abs_toReal_mul_twoPow_sub_le' h hk₁ (by lia)
+  have ht : (0 : ℝ) < 2 ^ k := zpow_pos (by norm_num) _
+  have ht' : (2 : ℝ) ^ k ≤ 2 ^ K := zpow_le_zpow_right₀ (by norm_num) hk₂
+  have hy : |y.toReal| ≤ |b| + a := by
+    have := abs_sub_abs_le_abs_sub y.toReal b; linarith
+  have ha : 0 ≤ a := (abs_nonneg _).trans hab
+  have h₁ : |y.toReal * 2 ^ k| ≤ (|b| + a) * 2 ^ K := by
+    rw [abs_mul, abs_of_pos ht]
+    exact mul_le_mul hy ht' ht.le (by positivity)
+  have h₂ : |y.toReal * 2 ^ k - b * 2 ^ k| ≤ a * 2 ^ K := by
+    rw [← sub_mul, abs_mul, abs_of_pos ht]
+    exact mul_le_mul hab ht' ht.le ha
+  have h₃ := abs_sub_le (y * twoPow k).toReal (y.toReal * 2 ^ k) (b * 2 ^ k)
+  have h₄ : (2 : ℝ) ^ (-53 : Int) * |y.toReal * 2 ^ k| ≤
+      2 ^ (-53 : Int) * ((|b| + a) * 2 ^ K) :=
+    mul_le_mul_of_nonneg_left h₁ (by positivity)
+  linarith
+
+/-- A bound on a multiple of a power of two. -/
+theorem abs_mul_two_zpow_le {b B : ℝ} (k : Int) (hb : |b| ≤ B) :
+    |b * 2 ^ k| ≤ B * 2 ^ k := by
+  rw [abs_mul, abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) _)]
+  exact mul_le_mul_of_nonneg_right hb (by positivity)
+
+/-- Arithmetic for `abs_toReal_ldexp_sub_le_aux₂`: the error after two rounding steps. -/
+theorem ldexp_bound₁ {P B s t : ℝ} (ht : 0 < t) (hs : s ≤ 2 ^ (-54 : Int)) (hP : P * s = B)
+    (hB : B ≤ 2 ^ (53 : Int) * t) :
+    2 ^ (-53 : Int) * ((P + (2 ^ (-53 : Int) * P + t)) * s) + t + (2 ^ (-53 : Int) * P + t) * s ≤
+      4 * t := by
+  have : 2 ^ (-53 : Int) * ((P + (2 ^ (-53 : Int) * P + t)) * s) + t + (2 ^ (-53 : Int) * P + t) * s
+      = 2 ^ (-53 : Int) * (P * s) + 2 ^ (-53 : Int) * 2 ^ (-53 : Int) * (P * s) +
+        2 ^ (-53 : Int) * (t * s) + t + 2 ^ (-53 : Int) * (P * s) + t * s := by ring
+  rw [this, hP]
+  have : t * s ≤ t * 2 ^ (-54 : Int) := mul_le_mul_of_nonneg_left hs ht.le
+  norm_num at *
+  nlinarith
+
+/-- Arithmetic for `abs_toReal_ldexp_sub_le_aux₂`: the final error. -/
+theorem ldexp_bound₂ {B A s t : ℝ} (ht : 0 < t) (hB : B ≤ 2 ^ (53 : Int) * t)
+    (hA : A ≤ 4 * t) (hs0 : 0 ≤ s) (hs : s ≤ 2 ^ (-54 : Int)) :
+    2 ^ (-53 : Int) * ((B + A) * s) + t + A * s ≤ 2 * t := by
+  have h₁ : (B + A) * s ≤ (2 ^ (53 : Int) * t + 4 * t) * 2 ^ (-54 : Int) := by gcongr
+  have h₂ : A * s ≤ 4 * t * 2 ^ (-54 : Int) := by gcongr
+  norm_num at *
+  nlinarith
+
+/-- Arithmetic for `abs_toReal_ldexp_sub_le_aux₂`: the final error, with the exponent
+clamped. -/
+theorem ldexp_bound₃ {B A s t : ℝ} (ht : 0 < t) (hB : B ≤ 2 ^ (53 : Int) * t)
+    (hA : A ≤ 4 * t) (hs0 : 0 ≤ s) (hs : s ≤ 2 ^ (-60 : Int)) :
+    2 ^ (-53 : Int) * ((B + A) * s) + t + A * s + 2 * (B * s) ≤ 2 * t := by
+  have h₁ : (B + A) * s ≤ (2 ^ (53 : Int) * t + 4 * t) * 2 ^ (-60 : Int) := by gcongr
+  have h₂ : A * s ≤ 4 * t * 2 ^ (-60 : Int) := by gcongr
+  have h₃ : B * s ≤ 2 ^ (53 : Int) * t * 2 ^ (-60 : Int) := by gcongr
+  norm_num at *
+  nlinarith
+
+/-- `ldexp x n` for `n + 969 < -1022`, when the first two steps are exact. -/
+theorem abs_toReal_ldexp_sub_le_aux₁ {x : Float} {n : Int} (hn : n + 969 < -1022)
+    (h : (x * twoPow (-969) * twoPow (-969) * twoPow (max (n + 969 + 969) (-1022))).isFinite)
+    (hb : 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ (-969 + -969 : Int)|) :
+    |(x * twoPow (-969) * twoPow (-969) * twoPow (max (n + 969 + 969) (-1022))).toReal -
+        x.toReal * 2 ^ n| ≤ 2 ^ (-53 : Int) * |x.toReal * 2 ^ n| ∨
+      |(x * twoPow (-969) * twoPow (-969) * twoPow (max (n + 969 + 969) (-1022))).toReal -
+        x.toReal * 2 ^ n| ≤ 2 ^ (-1074 : Int) := by
+  have hx₂ := (isFinite_of_isFinite_mul h).1
+  have hx₁ := (isFinite_of_isFinite_mul hx₂).1
+  have hbb : x.toReal * 2 ^ (-969 : Int) * 2 ^ (-969 : Int) =
+      x.toReal * 2 ^ (-969 + -969 : Int) := by rw [mul_assoc, two_zpow_mul_two_zpow]
+  have hb₁ : 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ (-969 : Int)| := by
+    refine hb.trans ?_
+    rw [abs_mul_two_zpow, abs_mul_two_zpow]; gcongr
+    · norm_num
+    · norm_num
+  have e₁ := toReal_mul_twoPow hx₁ (by lia) (by lia) (.inr hb₁)
+  have e₂ : (x * twoPow (-969) * twoPow (-969)).toReal = x.toReal * 2 ^ (-969 + -969 : Int) := by
+    rw [toReal_mul_twoPow hx₂ (by lia) (by lia) (.inr (by rw [e₁, hbb]; exact hb)), e₁, hbb]
+  have hη : (2 : ℝ) ^ (-1075 : Int) ≤ 2 ^ (-1074 : Int) :=
+    zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  by_cases hc : -1022 ≤ n + 969 + 969
+  · rw [max_eq_left hc] at h ⊢
+    have := abs_toReal_mul_twoPow_sub_le h (by lia) (by lia)
+    have hXe : x.toReal * 2 ^ (-969 + -969 : Int) * 2 ^ (n + 969 + 969) = x.toReal * 2 ^ n := by
+      rw [mul_assoc, two_zpow_mul_two_zpow]; congr 2; lia
+    rw [e₂, hXe] at this
+    exact this.imp_right (le_trans · hη)
+  · right
+    rw [max_eq_right (by lia)] at h ⊢
+    have e₃ := abs_toReal_mul_twoPow_sub_le_of_near h le_rfl le_rfl (by norm_num)
+      (b := x.toReal * 2 ^ (-969 + -969 : Int)) (a := 0) (by rw [e₂, sub_self, abs_zero])
+    have h₅ := abs_sub_le (x * twoPow (-969) * twoPow (-969) * twoPow (-1022)).toReal
+      (x.toReal * 2 ^ (-969 + -969 : Int) * 2 ^ (-1022 : Int)) (x.toReal * 2 ^ n)
+    have h₆ := abs_sub (x.toReal * 2 ^ (-969 + -969 : Int) * 2 ^ (-1022 : Int)) (x.toReal * 2 ^ n)
+    have hbX : |x.toReal * 2 ^ n| ≤ |x.toReal * 2 ^ (-969 + -969 : Int)| * 2 ^ (-1022 : Int) := by
+      rw [abs_mul_two_zpow, abs_mul_two_zpow, mul_assoc, two_zpow_mul_two_zpow]
+      gcongr
+      · norm_num
+      · lia
+    rw [abs_mul_two_zpow] at h₆
+    have hw : |x.toReal * 2 ^ (-969 + -969 : Int)| * 2 ^ (-1022 : Int) ≤ 2 ^ (-1080 : Int) := by
+      have hx := abs_toReal_lt x
+      rw [abs_mul_two_zpow]
+      calc _ ≤ (2 : ℝ) ^ (1024 : Int) * 2 ^ (-969 + -969 : Int) * 2 ^ (-1022 : Int) := by gcongr
+        _ = (2 : ℝ) ^ (1024 + (-969 + -969) + -1022 : Int) := by
+          rw [two_zpow_mul_two_zpow, two_zpow_mul_two_zpow]
+        _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    generalize |x.toReal * 2 ^ (-969 + -969 : Int)| = B at e₃ hw h₆ hbX
+    have hB : 0 ≤ B * 2 ^ (-1022 : Int) := le_trans (abs_nonneg _) hbX
+    have hu : (2 : ℝ) ^ (-53 : Int) * ((B + 0) * 2 ^ (-1022 : Int)) ≤ B * 2 ^ (-1022 : Int) := by
+      rw [add_zero]
+      exact mul_le_of_le_one_left hB (zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num))
+    have hc : (2 : ℝ) ^ (-1080 : Int) * 3 + 2 ^ (-1075 : Int) ≤ 2 ^ (-1074 : Int) := by
+      rw [two_zpow_eq_mul (-1080) (-1075), two_zpow_eq_mul (-1074) (-1075)]
+      have ht : (0 : ℝ) < 2 ^ (-1075 : Int) := by positivity
+      generalize (2 : ℝ) ^ (-1075 : Int) = t at ht ⊢
+      norm_num; nlinarith
+    nlinarith
+
+/-- `ldexp x n` for `n + 969 < -1022`, when the first two steps may round. -/
+theorem abs_toReal_ldexp_sub_le_aux₂ {x : Float} {n : Int} (hn : n + 969 < -1022)
+    (h : (x * twoPow (-969) * twoPow (-969) * twoPow (max (n + 969 + 969) (-1022))).isFinite)
+    (hb : |x.toReal * 2 ^ (-969 + -969 : Int)| < 2 ^ (-1022 : Int)) :
+    |(x * twoPow (-969) * twoPow (-969) * twoPow (max (n + 969 + 969) (-1022))).toReal -
+        x.toReal * 2 ^ n| ≤ 2 ^ (-1074 : Int) := by
+  have hx₂ := (isFinite_of_isFinite_mul h).1
+  have hx₁ := (isFinite_of_isFinite_mul hx₂).1
+  have hbb : x.toReal * 2 ^ (-969 : Int) * 2 ^ (-969 : Int) =
+      x.toReal * 2 ^ (-969 + -969 : Int) := by rw [mul_assoc, two_zpow_mul_two_zpow]
+  have hP : |x.toReal * 2 ^ (-969 : Int)| * 2 ^ (-969 : Int) =
+      |x.toReal * 2 ^ (-969 + -969 : Int)| := by rw [← abs_mul_two_zpow, hbb]
+  have e₁ := abs_toReal_mul_twoPow_sub_le' hx₁ (by lia) (by lia)
+  have e₂ := abs_toReal_mul_twoPow_sub_le_of_near hx₂ (by lia) le_rfl (by lia) e₁
+  rw [hbb] at e₂
+  have e₃ := abs_toReal_mul_twoPow_sub_le_of_near h (le_max_right _ _) le_rfl (by lia) e₂
+  have ht : (0 : ℝ) < 2 ^ (-1075 : Int) := by positivity
+  have hB : |x.toReal * 2 ^ (-969 + -969 : Int)| ≤ 2 ^ (53 : Int) * 2 ^ (-1075 : Int) := by
+    rw [two_zpow_mul_two_zpow]; exact hb.le
+  have hA := ldexp_bound₁ ht (zpow_le_zpow_right₀ (by norm_num) (by norm_num)) hP hB
+  have hA0 := (abs_nonneg _).trans e₂
+  rw [show (2 : ℝ) ^ (-1074 : Int) = 2 * 2 ^ (-1075 : Int) by
+    rw [two_zpow_eq_mul (-1074) (-1075)]; norm_num]
+  by_cases hc : -1022 ≤ n + 969 + 969
+  · rw [max_eq_left hc] at e₃
+    have hXe : x.toReal * 2 ^ (-969 + -969 : Int) * 2 ^ (n + 969 + 969) = x.toReal * 2 ^ n := by
+      rw [mul_assoc, two_zpow_mul_two_zpow]; congr 2; lia
+    rw [hXe] at e₃
+    rw [max_eq_left hc]
+    exact e₃.trans (ldexp_bound₂ ht hB hA (by positivity)
+      (zpow_le_zpow_right₀ (by norm_num) (by lia)))
+  · have hm : max (n + 969 + 969) (-1022) = -1022 := max_eq_right (by lia)
+    rw [hm] at e₃ ⊢
+    have h₅ := abs_sub_le (x * twoPow (-969) * twoPow (-969) * twoPow (-1022)).toReal
+      (x.toReal * 2 ^ (-969 + -969 : Int) * 2 ^ (-1022 : Int)) (x.toReal * 2 ^ n)
+    have h₆ := abs_sub (x.toReal * 2 ^ (-969 + -969 : Int) * 2 ^ (-1022 : Int)) (x.toReal * 2 ^ n)
+    have hbX : |x.toReal * 2 ^ n| ≤ |x.toReal * 2 ^ (-969 + -969 : Int)| * 2 ^ (-1022 : Int) := by
+      rw [abs_mul_two_zpow, abs_mul_two_zpow, mul_assoc, two_zpow_mul_two_zpow]
+      gcongr
+      · norm_num
+      · lia
+    rw [abs_mul_two_zpow] at h₆
+    have := ldexp_bound₃ ht hB hA (by positivity)
+      (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-1022 : Int) ≤ 2 ^ (-60 : Int))
+    linarith
+
+/-- `ldexp x n` has relative error at most `2 ^ (-53)` or absolute error at most `2 ^ (-1074)`. -/
+theorem abs_toReal_ldexp_sub_le {x : Float} {n : Int} (h : (ldexp x n).isFinite) :
+    |(ldexp x n).toReal - x.toReal * 2 ^ n| ≤ 2 ^ (-53 : Int) * |x.toReal * 2 ^ n| ∨
+      |(ldexp x n).toReal - x.toReal * 2 ^ n| ≤ 2 ^ (-1074 : Int) := by
+  by_cases hex : 0 ≤ n ∨ 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ n|
+  · left; rw [toReal_ldexp h hex, sub_self, abs_zero]; positivity
+  have hn : n < 0 := by have := not_or.1 hex; lia
+  have hη : (2 : ℝ) ^ (-1075 : Int) ≤ 2 ^ (-1074 : Int) :=
+    zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  unfold ldexp at h ⊢
+  have h₁ : ¬ n > 1023 := by lia
+  simp only [h₁, ↓reduceIte] at h ⊢
+  by_cases h₃ : n < -1022
+  · simp only [h₃, ↓reduceIte] at h ⊢
+    by_cases h₄ : n + 969 < -1022
+    · simp only [h₄, ↓reduceIte] at h ⊢
+      by_cases hb : 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ (-969 + -969 : Int)|
+      · exact abs_toReal_ldexp_sub_le_aux₁ h₄ h hb
+      · exact .inr (abs_toReal_ldexp_sub_le_aux₂ h₄ h (lt_of_not_ge hb))
+    · simp only [h₄, ↓reduceIte] at h ⊢
+      have hx₁ := (isFinite_of_isFinite_mul h).1
+      have hXe : x.toReal * 2 ^ n = x.toReal * 2 ^ (-969 : Int) * 2 ^ (n + 969) := by
+        rw [mul_assoc, two_zpow_mul_two_zpow]; congr 2; lia
+      by_cases hb : 2 ^ (-1022 : Int) ≤ |x.toReal * 2 ^ (-969 : Int)|
+      · have e₁ := toReal_mul_twoPow hx₁ (by lia) (by lia) (.inr hb)
+        have := abs_toReal_mul_twoPow_sub_le h (by lia) (by lia)
+        rw [e₁, ← hXe] at this
+        exact this.imp_right (le_trans · hη)
+      · right
+        have e₁ := abs_toReal_mul_twoPow_sub_le_of_lt hx₁ (by lia) (by lia) (lt_of_not_ge hb)
+        have := abs_toReal_mul_twoPow_sub_le_of_near h (by lia) (by lia : n + 969 ≤ -54)
+          (by lia) e₁
+        rw [← hXe] at this
+        refine this.trans ?_
+        calc _ ≤ (2 : ℝ) ^ (-53 : Int) * ((2 ^ (-1022 : Int) + 2 ^ (-1075 : Int)) *
+                2 ^ (-54 : Int)) + 2 ^ (-1075 : Int) + 2 ^ (-1075 : Int) * 2 ^ (-54 : Int) := by
+              gcongr; exact (lt_of_not_ge hb).le
+          _ ≤ _ := by
+              rw [two_zpow_eq_mul (-1022) (-1075), two_zpow_eq_mul (-1074) (-1075)]
+              have ht : (0 : ℝ) < 2 ^ (-1075 : Int) := by positivity
+              generalize (2 : ℝ) ^ (-1075 : Int) = t at ht ⊢
+              norm_num; nlinarith
+  · simp only [h₃, ↓reduceIte] at h ⊢
+    exact (abs_toReal_mul_twoPow_sub_le h (by lia) (by lia)).imp_right (le_trans · hη)
+
+/-- The exponent field of a float, read from its bits as `exponent?` does. -/
+theorem exponentField_eq (x : Float) :
+    ((x.toBits >>> 52) &&& 0x7FF).toNat =
+      (unpackExponent (spec := .binary64) x.toModel.toBits.toBitVec).toNat :=
+  toNat_exponentField _
+
+/-- A float whose exponent field is neither `0` nor all ones is `(2 ^ 52 + f) * 2 ^ (E - 1075)`:
+it lies in `[2 ^ (E - 1023), 2 ^ (E - 1022))`. -/
+theorem abs_toReal_of_normal {x : Float} (h₁ : ((x.toBits >>> 52) &&& 0x7FF) ≠ 0x7FF)
+    (h₀ : ((x.toBits >>> 52) &&& 0x7FF) ≠ 0) :
+    x.isFinite ∧
+      (2 : ℝ) ^ (((x.toBits >>> 52) &&& 0x7FF).toNat - 1023 : Int) ≤ |x.toReal| ∧
+      |x.toReal| < (2 : ℝ) ^ (((x.toBits >>> 52) &&& 0x7FF).toNat - 1023 + 1 : Int) := by
+  have hE := exponentField_eq x
+  have h₁' : unpackExponent (spec := .binary64) x.toModel.toBits.toBitVec ≠ -1#_ := by
+    intro h; apply h₁; apply UInt64.toNat_inj.1; rw [hE, h]; rfl
+  have h₀' : unpackExponent (spec := .binary64) x.toModel.toBits.toBitVec ≠ 0#_ := by
+    intro h; apply h₀; apply UInt64.toNat_inj.1; rw [hE, h]; rfl
+  obtain ⟨hf, hv⟩ := unpack_normal _ h₁' h₀'
+  have hM := (unpackMantissa (spec := .binary64) x.toModel.toBits.toBitVec).isLt
+  have hbias : (Format.binary64.exponentBias : Int) = 1023 := rfl
+  have hmbw : Format.binary64.mantissaBitsWithoutImplicit = 52 := rfl
+  have hu : x.toModel.unpack = UnpackedFloat.unpack .binary64 x.toModel.toBits.toBitVec := rfl
+  have hf' : x.isFinite := by change x.toModel.unpack.isFinite; rw [hu]; exact hf
+  rw [toReal_eq_toReal_unpack, hu, hv, hE]
+  generalize (unpackExponent (spec := .binary64) x.toModel.toBits.toBitVec).toNat = E
+  generalize (unpackMantissa (spec := .binary64) x.toModel.toBits.toBitVec).toNat = M at hM ⊢
+  simp only [hbias] at hM ⊢
+  have hsplit : ∀ k : Int, (2 : ℝ) ^ ((E : Int) - 1023 + k) =
+      2 ^ (52 + k) * 2 ^ ((E : Int) - (1023 + 52)) := fun k => by
+    rw [← zpow_add₀ two_ne_zero]; congr 1; ring
+  refine ⟨hf', ?_, ?_⟩
+  · have := hsplit 0
+    rw [add_zero, add_zero] at this
+    rw [this]
+    refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+    rw [show (52 : Int) = (52 : Nat) from rfl, zpow_natCast]
+    exact_mod_cast Nat.le_add_left _ _
+  · rw [hsplit 1]
+    refine mul_lt_mul_of_pos_right ?_ (by positivity)
+    rw [show (52 + 1 : Int) = (53 : Nat) by norm_num, zpow_natCast]
+    exact_mod_cast (show M + 2 ^ 52 < 2 ^ 53 by lia)
+
+/-- The exponent field is all ones exactly when the unpacked exponent bits are. -/
+theorem unpackExponent_eq_allOnes_iff (x : Float) :
+    ((x.toBits >>> 52) &&& 0x7FF) = 0x7FF ↔
+      unpackExponent (spec := .binary64) x.toModel.toBits.toBitVec = -1#_ := by
+  rw [← UInt64.toNat_inj, exponentField_eq, ← BitVec.toNat_inj]; rfl
+
+/-- The exponent field is `0` exactly when the unpacked exponent bits are. -/
+theorem unpackExponent_eq_zero_iff (x : Float) :
+    ((x.toBits >>> 52) &&& 0x7FF) = 0 ↔
+      unpackExponent (spec := .binary64) x.toModel.toBits.toBitVec = 0#_ := by
+  rw [← UInt64.toNat_inj, exponentField_eq, ← BitVec.toNat_inj]; rfl
+
+/-- A float whose exponent field is all ones is infinite or `NaN`. -/
+theorem isFinite_iff_exponentField_ne (x : Float) :
+    x.isFinite ↔ ((x.toBits >>> 52) &&& 0x7FF) ≠ 0x7FF := by
+  have hu : x.toModel.unpack = UnpackedFloat.unpack .binary64 x.toModel.toBits.toBitVec := rfl
+  change x.toModel.unpack.isFinite ↔ _
+  rw [hu, ne_eq, unpackExponent_eq_allOnes_iff]
+  by_cases h : unpackExponent (spec := .binary64) x.toModel.toBits.toBitVec = -1#_
+  · simp only [UnpackedFloat.unpack, h, ↓reduceIte]
+    split <;> simp [UnpackedFloat.isFinite]
+  · simp only [UnpackedFloat.unpack, h, ↓reduceIte, not_false_eq_true, iff_true]
+    split
+    · split <;> rfl
+    · rfl
+
+/-- A float whose exponent field is `0` is zero or subnormal: below `2 ^ (-1022)`. -/
+theorem abs_toReal_lt_of_exponentField_eq_zero {x : Float}
+    (h : ((x.toBits >>> 52) &&& 0x7FF) = 0) : |x.toReal| < 2 ^ (-1022 : Int) := by
+  have hu : x.toModel.unpack = UnpackedFloat.unpack .binary64 x.toModel.toBits.toBitVec := rfl
+  rw [unpackExponent_eq_zero_iff] at h
+  have h₁ : ¬ ((0#11 : BitVec 11) = -1#11) := by decide
+  rw [toReal_eq_toReal_unpack, hu]
+  simp only [UnpackedFloat.unpack, h, h₁, ↓reduceIte]
+  split
+  · simp [UnpackedFloat.toReal]
+  · rw [toReal_finite, Sign.abs_applyReal, abs_of_nonneg (by positivity)]
+    have hM := (unpackMantissa (spec := .binary64) x.toModel.toBits.toBitVec).isLt
+    have hb : ((0#Format.binary64.exponentBits).toNat : Int) -
+        (Format.binary64.exponentBias + Format.binary64.mantissaBitsWithoutImplicit) + 1 =
+        -1074 := rfl
+    rw [hb]
+    generalize (unpackMantissa (spec := .binary64) x.toModel.toBits.toBitVec).toNat = M at hM ⊢
+    have hM' : (M : ℝ) < 2 ^ (52 : Int) := by
+      rw [show (52 : Int) = (52 : Nat) from rfl, zpow_natCast]; exact_mod_cast hM
+    calc (M : ℝ) * 2 ^ (-1074 : Int) < 2 ^ (52 : Int) * 2 ^ (-1074 : Int) := by gcongr
+      _ = 2 ^ (-1022 : Int) := by rw [← zpow_add₀ two_ne_zero]; norm_num
+
+/-- `exponent? x = some e` exactly when `x` is finite and non-zero, and then
+`2 ^ e ≤ |x| < 2 ^ (e + 1)`. -/
+theorem exponent?_eq_some {x : Float} {e : Int} (h : x.exponent? = some e) :
+    x.isFinite ∧ 2 ^ e ≤ |x.toReal| ∧ |x.toReal| < 2 ^ (e + 1) := by
+  unfold exponent? at h
+  by_cases h₁ : ((x.toBits >>> 52) &&& 0x7FF) = 0x7FF
+  · simp [h₁] at h
+  have hx : x.isFinite := (isFinite_iff_exponentField_ne x).2 h₁
+  by_cases h₀ : ((x.toBits >>> 52) &&& 0x7FF) = 0
+  · simp only [h₀, beq_self_eq_true, ↓reduceIte] at h
+    have h₁' : ((0 : UInt64) == 0x7FF) = false := by decide
+    simp only [h₁', Bool.false_eq_true, ↓reduceIte] at h
+    by_cases hz : (x == 0) = true
+    · simp [hz] at h
+    simp only [hz, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
+    have hx0 : x.toReal ≠ 0 := fun h' => hz ((beq_zero_iff hx).2 h')
+    have hs := abs_toReal_lt_of_exponentField_eq_zero h₀
+    have hl := le_abs_toReal x hx0
+    have hp : (0 : ℝ) < 2 ^ (54 : Int) := by positivity
+    have hyf : (x * twoPow 54).isFinite := by
+      refine isFinite_mul_of_abs_le hx (isFinite_twoPow 54 (by norm_num) (by norm_num)) ?_
+      rw [toReal_twoPow 54 (by norm_num) (by norm_num), abs_mul, abs_of_pos hp]
+      calc |x.toReal| * 2 ^ (54 : Int) ≤ 2 ^ (-1022 : Int) * 2 ^ (54 : Int) := by gcongr
+        _ = 2 ^ (-1022 + 54 : Int) := by rw [zpow_add₀ two_ne_zero]
+        _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    have hy := toReal_mul_twoPow hyf (by norm_num) (by norm_num) (.inl (by norm_num))
+    have hyl : 2 ^ (-1022 : Int) ≤ |(x * twoPow 54).toReal| := by
+      rw [hy, abs_mul, abs_of_pos hp]
+      calc (2 : ℝ) ^ (-1022 : Int) ≤ 2 ^ (-1074 + 54 : Int) :=
+            zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+        _ = 2 ^ (-1074 : Int) * 2 ^ (54 : Int) := by rw [zpow_add₀ two_ne_zero]
+        _ ≤ _ := by gcongr
+    have hy₁ := (isFinite_iff_exponentField_ne _).1 hyf
+    have hy₀ : (((x * twoPow 54).toBits >>> 52) &&& 0x7FF) ≠ 0 := fun h' =>
+      absurd (abs_toReal_lt_of_exponentField_eq_zero h') (not_lt.2 hyl)
+    obtain ⟨-, hlo, hhi⟩ := abs_toReal_of_normal hy₁ hy₀
+    subst h
+    rw [hy, abs_mul, abs_of_pos hp] at hlo hhi
+    generalize (((x * twoPow 54).toBits >>> 52) &&& 0x7FF).toNat = F at hlo hhi ⊢
+    have hsplit : ∀ k : Int, (2 : ℝ) ^ ((F : Int) - 1023 + k) =
+        2 ^ ((F : Int) - 1077 + k) * 2 ^ (54 : Int) := fun k => by
+      rw [← zpow_add₀ two_ne_zero]; congr 1; ring
+    refine ⟨hx, ?_, ?_⟩
+    · have := hsplit 0
+      simp only [add_zero] at this
+      rw [this] at hlo
+      exact le_of_mul_le_mul_right hlo hp
+    · rw [hsplit 1] at hhi
+      exact lt_of_mul_lt_mul_right hhi hp.le
+  · have := abs_toReal_of_normal h₁ h₀
+    simp [h₁, h₀] at h
+    subst h
+    exact this
+
+/-- A finite non-zero float has an exponent. -/
+theorem exists_exponent?_eq_some {x : Float} (hx : x.isFinite) (h0 : x.toReal ≠ 0) :
+    ∃ e, x.exponent? = some e := by
+  have h₁ := (isFinite_iff_exponentField_ne x).1 hx
+  have hz : (x == 0) = false := by
+    rw [Bool.eq_false_iff]; exact fun h' => h0 ((beq_zero_iff hx).1 h')
+  unfold exponent?
+  by_cases h₀ : ((x.toBits >>> 52) &&& 0x7FF) = 0
+  · simp [h₀, hz]
+  · simp [h₁, h₀]
+
+/-- `exponent? x = none` exactly when `x` is infinite, `NaN` or zero. -/
+theorem exponent?_eq_none_iff {x : Float} :
+    x.exponent? = none ↔ ¬ x.isFinite ∨ x.toReal = 0 := by
+  constructor
+  · intro h
+    by_contra h'
+    push Not at h'
+    obtain ⟨e, he⟩ := exists_exponent?_eq_some h'.1 h'.2
+    rw [h] at he; cases he
+  · intro h
+    cases he : x.exponent? with
+    | none => rfl
+    | some e =>
+      obtain ⟨hx, hl, -⟩ := exponent?_eq_some he
+      rcases h with h | h
+      · exact absurd hx h
+      · rw [h, abs_zero] at hl; exact absurd hl (not_le.2 (zpow_pos (by norm_num) _))
+
+end Float

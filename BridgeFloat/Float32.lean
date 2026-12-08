@@ -9,6 +9,7 @@ public import BridgeFloat.Real.DivSqrt
 public import BridgeFloat.Real.Compare
 public import Batteries.Data.Float.Lemmas.Order
 public import BridgeFloat.Real.StandardModel
+public import BridgeFloat.Real.Range
 
 /-!
 # `Float32` and the reals
@@ -42,6 +43,10 @@ open Float.Model Float.Model.UnpackedFloat BridgeFloat
 
 /-- The real value of a `Float32`: `± m * 2 ^ e` when finite, `0` for infinities and `NaN`. -/
 noncomputable def toReal (x : Float32) : ℝ := x.toModel.unpack.toReal
+
+/-- The real value of a `Float32` is that of its unpacked model. -/
+theorem toReal_eq_toReal_unpack (x : Float32) : x.toReal = x.toModel.unpack.toReal := by
+  simp only [toReal]
 
 /-- The unpacked model of a `Float32` is in canonical form. -/
 theorem canonical_toModel_unpack (x : Float32) : Canonical .binary32 x.toModel.unpack :=
@@ -374,5 +379,63 @@ theorem toReal_minimum {x y : Float32} (hx : x.isFinite) (hy : y.isFinite) :
   simp only [toReal, h]
   exact UnpackedFloat.toReal_minimum .binary32 _ _ (canonical_toModel_unpack x)
     (canonical_toModel_unpack y) hx hy
+
+/-- Every float is less than `2 ^ 128` in absolute value. -/
+theorem abs_toReal_lt (x : Float32) : |x.toReal| < 2 ^ (128 : Int) := by
+  rw [toReal_eq_toReal_unpack]
+  exact abs_toReal_unpack_lt .binary32 _ (E := 128) (by norm_num)
+
+/-- A non-zero float is at least `2 ^ (-149)`, the smallest subnormal number, in absolute
+value. -/
+theorem le_abs_toReal (x : Float32) (h : x.toReal ≠ 0) : 2 ^ (-149 : Int) ≤ |x.toReal| := by
+  have hm : Format.binary32.minExponent = -149 := by decide
+  rw [← hm, toReal_eq_toReal_unpack]
+  rw [toReal_eq_toReal_unpack] at h
+  exact le_abs_toReal_of_canonical (canonical_toModel_unpack x) h
+
+/-- A product of finite floats that is at most `2 ^ 127` in absolute value does not overflow. -/
+theorem isFinite_mul_of_abs_le {x y : Float32} (hx : x.isFinite) (hy : y.isFinite)
+    (h : |x.toReal * y.toReal| ≤ 2 ^ (127 : Int)) : (x * y).isFinite := by
+  have hp : (x * y).toModel.unpack = UnpackedFloat.unpack .binary32 (UnpackedFloat.pack .binary32
+      (UnpackedFloat.mul .binary32 x.toModel.unpack y.toModel.unpack)) := toModel_unpack_pack _
+  change x.toModel.unpack.isFinite at hx
+  change y.toModel.unpack.isFinite at hy
+  change (x * y).toModel.unpack.isFinite
+  rw [toReal_eq_toReal_unpack, toReal_eq_toReal_unpack] at h
+  have hf := isFinite_mul (spec := .binary32) hx hy
+  obtain ⟨-, -, hc, herr⟩ := mul_error .binary32 _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hf
+  rw [hp]
+  refine isFinite_unpack_pack_of_lt hc hf (E := 128) (by norm_num) ?_
+  have h₁ : |(UnpackedFloat.mul .binary32 x.toModel.unpack y.toModel.unpack).toReal| ≤
+      |x.toModel.unpack.toReal * y.toModel.unpack.toReal| +
+        |(UnpackedFloat.mul .binary32 x.toModel.unpack y.toModel.unpack).toReal -
+          x.toModel.unpack.toReal * y.toModel.unpack.toReal| := by
+    have := abs_add_le (x.toModel.unpack.toReal * y.toModel.unpack.toReal)
+      ((UnpackedFloat.mul .binary32 x.toModel.unpack y.toModel.unpack).toReal -
+          x.toModel.unpack.toReal * y.toModel.unpack.toReal)
+    rwa [add_sub_cancel] at this
+  have hT : (2 : ℝ) ^ (128 : Int) = 2 * 2 ^ (127 : Int) := by
+    rw [show (128 : Int) = 1 + 127 by norm_num, zpow_add₀ two_ne_zero]; norm_num
+  have hT0 : (0 : ℝ) < 2 ^ (127 : Int) := by positivity
+  have hu : (2 : ℝ) ^ (-(Format.binary32.mantissaBits : Int)) ≤ 1 / 2 := by
+    rw [show (1 / 2 : ℝ) = 2 ^ (-1 : Int) by norm_num]
+    exact zpow_le_zpow_right₀ (by norm_num) (by decide)
+  have hη : (2 : ℝ) ^ (Format.binary32.minExponent - 1) ≤ 2 ^ (127 : Int) / 2 := by
+    rw [show (2 : ℝ) ^ (127 : Int) / 2 = 2 ^ (126 : Int) by
+      rw [show (127 : Int) = 1 + 126 by norm_num, zpow_add₀ two_ne_zero]; norm_num]
+    exact zpow_le_zpow_right₀ (by norm_num) (by decide)
+  have hp0 := abs_nonneg (x.toModel.unpack.toReal * y.toModel.unpack.toReal)
+  rw [hT]
+  rcases herr with herr | herr
+  · have : (2 : ℝ) ^ (-(Format.binary32.mantissaBits : Int)) *
+        |x.toModel.unpack.toReal * y.toModel.unpack.toReal| ≤ 1 / 2 * 2 ^ (127 : Int) :=
+      mul_le_mul hu h hp0 (by norm_num)
+    calc _ ≤ _ := h₁
+      _ ≤ 2 ^ (127 : Int) + 1 / 2 * 2 ^ (127 : Int) := add_le_add h (herr.trans this)
+      _ < _ := by generalize (2 : ℝ) ^ (127 : Int) = T at hT0 ⊢; linarith
+  · calc _ ≤ _ := h₁
+      _ ≤ 2 ^ (127 : Int) + 2 ^ (127 : Int) / 2 := add_le_add h (herr.trans hη)
+      _ < _ := by generalize (2 : ℝ) ^ (127 : Int) = T at hT0 ⊢; linarith
 
 end Float32

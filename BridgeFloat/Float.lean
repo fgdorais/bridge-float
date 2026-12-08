@@ -8,6 +8,7 @@ public import BridgeFloat.Real.DivSqrt
 public import BridgeFloat.Real.Compare
 public import Batteries.Data.Float.Lemmas.Order
 public import BridgeFloat.Real.StandardModel
+public import BridgeFloat.Real.Range
 
 /-!
 # `Float` and the reals
@@ -41,6 +42,10 @@ open Float.Model Float.Model.UnpackedFloat BridgeFloat
 
 /-- The real value of a `Float`: `± m * 2 ^ e` when finite, `0` for infinities and `NaN`. -/
 noncomputable def toReal (x : Float) : ℝ := x.toModel.unpack.toReal
+
+/-- The real value of a `Float` is that of its unpacked model. -/
+theorem toReal_eq_toReal_unpack (x : Float) : x.toReal = x.toModel.unpack.toReal := by
+  simp only [toReal]
 
 /-- The unpacked model of a `Float` is in canonical form. -/
 theorem canonical_toModel_unpack (x : Float) : Canonical .binary64 x.toModel.unpack :=
@@ -373,5 +378,63 @@ theorem toReal_minimum {x y : Float} (hx : x.isFinite) (hy : y.isFinite) :
   simp only [toReal, h]
   exact UnpackedFloat.toReal_minimum .binary64 _ _ (canonical_toModel_unpack x)
     (canonical_toModel_unpack y) hx hy
+
+/-- Every float is less than `2 ^ 1024` in absolute value. -/
+theorem abs_toReal_lt (x : Float) : |x.toReal| < 2 ^ (1024 : Int) := by
+  rw [toReal_eq_toReal_unpack]
+  exact abs_toReal_unpack_lt .binary64 _ (E := 1024) (by norm_num)
+
+/-- A non-zero float is at least `2 ^ (-1074)`, the smallest subnormal number, in absolute
+value. -/
+theorem le_abs_toReal (x : Float) (h : x.toReal ≠ 0) : 2 ^ (-1074 : Int) ≤ |x.toReal| := by
+  have hm : Format.binary64.minExponent = -1074 := by decide
+  rw [← hm, toReal_eq_toReal_unpack]
+  rw [toReal_eq_toReal_unpack] at h
+  exact le_abs_toReal_of_canonical (canonical_toModel_unpack x) h
+
+/-- A product of finite floats that is at most `2 ^ 1023` in absolute value does not overflow. -/
+theorem isFinite_mul_of_abs_le {x y : Float} (hx : x.isFinite) (hy : y.isFinite)
+    (h : |x.toReal * y.toReal| ≤ 2 ^ (1023 : Int)) : (x * y).isFinite := by
+  have hp : (x * y).toModel.unpack = UnpackedFloat.unpack .binary64 (UnpackedFloat.pack .binary64
+      (UnpackedFloat.mul .binary64 x.toModel.unpack y.toModel.unpack)) := toModel_unpack_pack _
+  change x.toModel.unpack.isFinite at hx
+  change y.toModel.unpack.isFinite at hy
+  change (x * y).toModel.unpack.isFinite
+  rw [toReal_eq_toReal_unpack, toReal_eq_toReal_unpack] at h
+  have hf := isFinite_mul (spec := .binary64) hx hy
+  obtain ⟨-, -, hc, herr⟩ := mul_error .binary64 _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hf
+  rw [hp]
+  refine isFinite_unpack_pack_of_lt hc hf (E := 1024) (by norm_num) ?_
+  have h₁ : |(UnpackedFloat.mul .binary64 x.toModel.unpack y.toModel.unpack).toReal| ≤
+      |x.toModel.unpack.toReal * y.toModel.unpack.toReal| +
+        |(UnpackedFloat.mul .binary64 x.toModel.unpack y.toModel.unpack).toReal -
+          x.toModel.unpack.toReal * y.toModel.unpack.toReal| := by
+    have := abs_add_le (x.toModel.unpack.toReal * y.toModel.unpack.toReal)
+      ((UnpackedFloat.mul .binary64 x.toModel.unpack y.toModel.unpack).toReal -
+          x.toModel.unpack.toReal * y.toModel.unpack.toReal)
+    rwa [add_sub_cancel] at this
+  have hT : (2 : ℝ) ^ (1024 : Int) = 2 * 2 ^ (1023 : Int) := by
+    rw [show (1024 : Int) = 1 + 1023 by norm_num, zpow_add₀ two_ne_zero]; norm_num
+  have hT0 : (0 : ℝ) < 2 ^ (1023 : Int) := by positivity
+  have hu : (2 : ℝ) ^ (-(Format.binary64.mantissaBits : Int)) ≤ 1 / 2 := by
+    rw [show (1 / 2 : ℝ) = 2 ^ (-1 : Int) by norm_num]
+    exact zpow_le_zpow_right₀ (by norm_num) (by decide)
+  have hη : (2 : ℝ) ^ (Format.binary64.minExponent - 1) ≤ 2 ^ (1023 : Int) / 2 := by
+    rw [show (2 : ℝ) ^ (1023 : Int) / 2 = 2 ^ (1022 : Int) by
+      rw [show (1023 : Int) = 1 + 1022 by norm_num, zpow_add₀ two_ne_zero]; norm_num]
+    exact zpow_le_zpow_right₀ (by norm_num) (by decide)
+  have hp0 := abs_nonneg (x.toModel.unpack.toReal * y.toModel.unpack.toReal)
+  rw [hT]
+  rcases herr with herr | herr
+  · have : (2 : ℝ) ^ (-(Format.binary64.mantissaBits : Int)) *
+        |x.toModel.unpack.toReal * y.toModel.unpack.toReal| ≤ 1 / 2 * 2 ^ (1023 : Int) :=
+      mul_le_mul hu h hp0 (by norm_num)
+    calc _ ≤ _ := h₁
+      _ ≤ 2 ^ (1023 : Int) + 1 / 2 * 2 ^ (1023 : Int) := add_le_add h (herr.trans this)
+      _ < _ := by generalize (2 : ℝ) ^ (1023 : Int) = T at hT0 ⊢; linarith
+  · calc _ ≤ _ := h₁
+      _ ≤ 2 ^ (1023 : Int) + 2 ^ (1023 : Int) / 2 := add_le_add h (herr.trans hη)
+      _ < _ := by generalize (2 : ℝ) ^ (1023 : Int) = T at hT0 ⊢; linarith
 
 end Float
