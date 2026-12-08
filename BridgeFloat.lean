@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import BridgeFloat.ComplexFloat
+public import BridgeFloat.ComplexFloat32
 public import BridgeFloat.Float
 public import BridgeFloat.Float32
 public import BridgeFloat.Model.Pack
@@ -15,12 +17,14 @@ public import BridgeFloat.Real.Fma
 public import BridgeFloat.Real.Ops
 public import BridgeFloat.Real.Round
 public import BridgeFloat.Real.StandardModel
+public import BridgeFloat.Real.TwoProd
 
 /-!
 # Bridge from `Float` to the reals
 
 Relates Lean core's logical model of `Float` and `Float32` (`Float.Model`, `Float32.Model`) to
 Mathlib's real numbers: the real value of a finite float, and the rounding error of each
-arithmetic operation.
+arithmetic operation. It also relates `ComplexFloat` and `ComplexFloat32` (from
+batteries-complex-float) to Mathlib's complex numbers.
 -/
 
