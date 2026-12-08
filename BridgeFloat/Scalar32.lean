@@ -385,6 +385,80 @@ theorem abs_toReal_ldexp_sub_le_aux₂ {x : Float32} {n : Int} (hn : n + 102 < -
       (zpow_le_zpow_right₀ (by norm_num) (by norm_num) : (2 : ℝ) ^ (-126 : Int) ≤ 2 ^ (-60 : Int))
     linarith
 
+/-- A non-finite operand gives a non-finite `ldexp`. -/
+theorem isFinite_of_isFinite_ldexp {x : Float32} {n : Int} (h : (ldexp x n).isFinite) :
+    x.isFinite := by
+  unfold ldexp at h
+  by_cases h₁ : n > 127
+  · simp only [h₁, ↓reduceIte] at h
+    by_cases h₂ : n - 127 > 127
+    · simp only [h₂, ↓reduceIte] at h
+      exact (isFinite_of_isFinite_mul (isFinite_of_isFinite_mul (isFinite_of_isFinite_mul h).1).1).1
+    · simp only [h₂, ↓reduceIte] at h
+      exact (isFinite_of_isFinite_mul (isFinite_of_isFinite_mul h).1).1
+  · simp only [h₁, ↓reduceIte] at h
+    by_cases h₃ : n < -126
+    · simp only [h₃, ↓reduceIte] at h
+      by_cases h₄ : n + 102 < -126
+      · simp only [h₄, ↓reduceIte] at h
+        exact (isFinite_of_isFinite_mul (isFinite_of_isFinite_mul (isFinite_of_isFinite_mul h).1).1).1
+      · simp only [h₄, ↓reduceIte] at h
+        exact (isFinite_of_isFinite_mul (isFinite_of_isFinite_mul h).1).1
+    · simp only [h₃, ↓reduceIte] at h
+      exact (isFinite_of_isFinite_mul h).1
+
+/-- `ldexp x n` does not overflow when `|x * 2 ^ n| ≤ 2 ^ 127`. -/
+theorem isFinite_ldexp {x : Float32} {n : Int} (hx : x.isFinite)
+    (h : |x.toReal * 2 ^ n| ≤ 2 ^ (127 : Int)) : (ldexp x n).isFinite := by
+  have hp : ∀ k : Int, (0 : ℝ) < 2 ^ k := fun k => zpow_pos (by norm_num) k
+  -- multiplying a float by `twoPow k` with `k ≤ -25` never overflows
+  have hsmall : ∀ {y : Float32} {k : Int}, y.isFinite → -126 ≤ k → k ≤ -25 →
+      (y * twoPow k).isFinite := fun {y k} hy hk₁ hk₂ => by
+    refine isFinite_mul_of_abs_le hy (isFinite_twoPow k hk₁ (by lia)) ?_
+    rw [toReal_twoPow k hk₁ (by lia), abs_mul_two_zpow]
+    calc |y.toReal| * 2 ^ k ≤ 2 ^ (128 : Int) * 2 ^ (-25 : Int) := by
+          gcongr
+          · exact (abs_toReal_lt y).le
+          · norm_num
+      _ ≤ _ := by rw [two_zpow_mul_two_zpow]; exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  -- a step with `k ≥ 0` whose value is at most the final one
+  have hbig : ∀ {y : Float32} {k : Int}, y.isFinite → 0 ≤ k → k ≤ 127 →
+      |y.toReal * 2 ^ k| ≤ 2 ^ (127 : Int) → (y * twoPow k).isFinite ∧
+        (y * twoPow k).toReal = y.toReal * 2 ^ k := fun {y k} hy hk₁ hk₂ hb => by
+    have hf : (y * twoPow k).isFinite := by
+      refine isFinite_mul_of_abs_le hy (isFinite_twoPow k (by lia) hk₂) ?_
+      rwa [toReal_twoPow k (by lia) hk₂]
+    exact ⟨hf, toReal_mul_twoPow hf (by lia) hk₂ (.inl hk₁)⟩
+  have hle : ∀ (k : Int), k ≤ n → |x.toReal * 2 ^ k| ≤ 2 ^ (127 : Int) := fun k hk => by
+    refine le_trans ?_ h
+    rw [abs_mul_two_zpow, abs_mul_two_zpow]; gcongr; norm_num
+  unfold ldexp
+  by_cases h₁ : n > 127
+  · simp only [h₁, ↓reduceIte]
+    obtain ⟨hf₁, e₁⟩ := hbig hx (by norm_num) le_rfl (hle 127 (by lia))
+    by_cases h₂ : n - 127 > 127
+    · simp only [h₂, ↓reduceIte]
+      obtain ⟨hf₂, e₂⟩ := hbig hf₁ (by norm_num) le_rfl
+        (by rw [e₁, mul_assoc, two_zpow_mul_two_zpow]; exact hle _ (by lia))
+      exact (hbig hf₂ (by lia) (min_le_right _ _)
+        (by rw [e₂, e₁, mul_assoc, mul_assoc, two_zpow_mul_two_zpow, two_zpow_mul_two_zpow]
+            exact hle _ (by lia))).1
+    · simp only [h₂, ↓reduceIte]
+      exact (hbig hf₁ (by lia) (by lia)
+        (by rw [e₁, mul_assoc, two_zpow_mul_two_zpow]; exact hle _ (by lia))).1
+  · simp only [h₁, ↓reduceIte]
+    by_cases h₃ : n < -126
+    · simp only [h₃, ↓reduceIte]
+      have hf₁ := hsmall hx (by norm_num) (by norm_num) (k := -102)
+      by_cases h₄ : n + 102 < -126
+      · simp only [h₄, ↓reduceIte]
+        exact hsmall (hsmall hf₁ (by norm_num) (by norm_num)) (le_max_right _ _) (by lia)
+      · simp only [h₄, ↓reduceIte]
+        exact hsmall hf₁ (by lia) (by lia)
+    · simp only [h₃, ↓reduceIte]
+      refine isFinite_mul_of_abs_le hx (isFinite_twoPow n (by lia) (by lia)) ?_
+      rwa [toReal_twoPow n (by lia) (by lia)]
+
 /-- `ldexp x n` has relative error at most `2 ^ (-24)` or absolute error at most `2 ^ (-149)`. -/
 theorem abs_toReal_ldexp_sub_le {x : Float32} {n : Int} (h : (ldexp x n).isFinite) :
     |(ldexp x n).toReal - x.toReal * 2 ^ n| ≤ 2 ^ (-24 : Int) * |x.toReal * 2 ^ n| ∨

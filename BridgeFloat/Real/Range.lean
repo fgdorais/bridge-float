@@ -35,6 +35,13 @@ theorem two_zpow_eq_mul (a b : Int) : (2 : ℝ) ^ a = 2 ^ (a - b) * 2 ^ b := by
 theorem abs_mul_two_zpow (b : ℝ) (k : Int) : |b * 2 ^ k| = |b| * 2 ^ k := by
   rw [abs_mul, abs_of_pos (zpow_pos (by norm_num : (0 : ℝ) < 2) _)]
 
+/-- A disjunction of a relative and an absolute bound gives their sum. -/
+theorem abs_le_add_of_or {a b u η : ℝ} (hu : 0 ≤ u) (hη : 0 ≤ η)
+    (h : |a| ≤ u * |b| ∨ |a| ≤ η) : |a| ≤ u * |b| + η := by
+  rcases h with h | h
+  · linarith
+  · nlinarith [abs_nonneg b]
+
 end BridgeFloat
 
 namespace Float.Model.UnpackedFloat

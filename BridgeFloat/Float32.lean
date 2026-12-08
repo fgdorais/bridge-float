@@ -438,4 +438,100 @@ theorem isFinite_mul_of_abs_le {x y : Float32} (hx : x.isFinite) (hy : y.isFinit
       _ ≤ 2 ^ (127 : Int) + 2 ^ (127 : Int) / 2 := add_le_add h (herr.trans hη)
       _ < _ := by generalize (2 : ℝ) ^ (127 : Int) = T at hT0 ⊢; linarith
 
+/-- An `fma` is exact when its exact value is representable. -/
+theorem toReal_fma_of_representable {x y z : Float32} (h : (Float32.fma x y z).isFinite)
+    (hr : Representable .binary32 (x.toReal * y.toReal + z.toReal)) :
+    (Float32.fma x y z).toReal = x.toReal * y.toReal + z.toReal := by
+  obtain ⟨hx, hy, hz, -⟩ := abs_toReal_fma_sub_le x y z h
+  have hp : (Float32.fma x y z).toModel.unpack = UnpackedFloat.unpack .binary32
+      (UnpackedFloat.pack .binary32 (UnpackedFloat.fma .binary32 x.toModel.unpack y.toModel.unpack
+        z.toModel.unpack)) := toModel_unpack_pack _
+  change (Float32.fma x y z).toModel.unpack.isFinite at h
+  rw [hp] at h
+  obtain ⟨-, -, -, hc, -⟩ := fma_error .binary32 _ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) (canonical_toModel_unpack _) (isFinite_of_unpack_pack _ _ h)
+  rw [toReal_eq_toReal_unpack, hp, unpack_pack_of_isFinite _ _ hc h]
+  rw [toReal_eq_toReal_unpack, toReal_eq_toReal_unpack, toReal_eq_toReal_unpack] at hr ⊢
+  exact UnpackedFloat.toReal_fma_of_representable .binary32 _ _ _ (canonical_toModel_unpack x)
+    (canonical_toModel_unpack y) hx hy hz hr
+
+/-- The rounding error of a product is representable when the product is zero or at least
+`2 ^ (-102)`. -/
+theorem representable_mul_sub_mul {x y : Float32} (hxy' : (x * y).isFinite)
+    (hxy : x.toReal * y.toReal = 0 ∨ 2 ^ (-102 : Int) ≤ |x.toReal * y.toReal|) :
+    Representable .binary32 (x.toReal * y.toReal - (x * y).toReal) := by
+  have ⟨hx, hy, _⟩ := abs_toReal_mul_sub_le x y hxy'
+  rw [toReal_mul_eq_toReal_mul_unpack hxy']
+  rw [toReal_eq_toReal_unpack, toReal_eq_toReal_unpack] at hxy ⊢
+  rcases hxy with h0 | hxy
+  · have hm := UnpackedFloat.toReal_mul_of_representable .binary32 _ _
+      (canonical_toModel_unpack x) (canonical_toModel_unpack y) hx hy (by
+        rw [h0]; exact representable_zero _)
+    rw [hm, h0, sub_zero]; exact representable_zero _
+  · exact UnpackedFloat.representable_mul_sub_mul .binary32 _ _ (canonical_toModel_unpack x)
+      (canonical_toModel_unpack y) hxy
+
+/-- `fma (-x) y (x * y)` is `fl(x * y) - x * y`, exactly, when `x * y = 0` or
+`|x * y| ≥ 2 ^ (-102)`. -/
+theorem toReal_fma_neg_left_mul {x y : Float32} (h : (Float32.fma (-x) y (x * y)).isFinite)
+    (hxy : x.toReal * y.toReal = 0 ∨ 2 ^ (-102 : Int) ≤ |x.toReal * y.toReal|) :
+    (Float32.fma (-x) y (x * y)).toReal = (x * y).toReal - x.toReal * y.toReal := by
+  have hxy' := (abs_toReal_fma_sub_le _ _ _ h).2.2.1
+  have hr := (representable_mul_sub_mul hxy' hxy).neg
+  rw [toReal_fma_of_representable h (by rw [toReal_neg]; convert hr using 1; ring), toReal_neg]
+  ring
+
+/-- `fma (-x) y (x * y)` is `fl(x * y) - x * y` up to `3 * 2 ^ (-150)`, and exactly when
+`x * y = 0` or `|x * y| ≥ 2 ^ (-102)`. -/
+theorem abs_toReal_fma_neg_left_mul_sub_le {x y : Float32}
+    (h : (Float32.fma (-x) y (x * y)).isFinite) :
+    |(Float32.fma (-x) y (x * y)).toReal - ((x * y).toReal - x.toReal * y.toReal)| ≤
+      3 * 2 ^ (-150 : Int) := by
+  have ht : (0 : ℝ) < 2 ^ (-150 : Int) := by positivity
+  by_cases hxy : x.toReal * y.toReal = 0 ∨ 2 ^ (-102 : Int) ≤ |x.toReal * y.toReal|
+  · rw [toReal_fma_neg_left_mul h hxy, sub_self, abs_zero]; positivity
+  have hs : |x.toReal * y.toReal| < 2 ^ (-102 : Int) := lt_of_not_ge (not_or.1 hxy).2
+  obtain ⟨-, -, hm, hf⟩ := abs_toReal_fma_sub_le _ _ _ h
+  have hw := (abs_toReal_mul_sub_le x y hm).2.2
+  rw [toReal_neg, neg_mul, neg_add_eq_sub] at hf
+  have hu : (0 : ℝ) ≤ 2 ^ (-24 : Int) := by positivity
+  have hc : (2 : ℝ) ^ (-24 : Int) * 2 ^ (-102 : Int) = 2 ^ (24 : Int) * 2 ^ (-150 : Int) := by
+    rw [two_zpow_mul_two_zpow, two_zpow_mul_two_zpow]; norm_num
+  have hw' : |(x * y).toReal - x.toReal * y.toReal| ≤
+      2 ^ (24 : Int) * 2 ^ (-150 : Int) + 2 ^ (-150 : Int) := by
+    rw [← hc]
+    have h0 : (0 : ℝ) ≤ 2 ^ (-24 : Int) * 2 ^ (-102 : Int) := by positivity
+    rcases hw with hw | hw
+    · have := mul_le_mul_of_nonneg_left hs.le hu; linarith
+    · linarith
+  have hu1 : (2 : ℝ) ^ (-24 : Int) * (2 ^ (24 : Int) * 2 ^ (-150 : Int) + 2 ^ (-150 : Int)) =
+      2 ^ (-150 : Int) + 2 ^ (-24 : Int) * 2 ^ (-150 : Int) := by
+    rw [mul_add, ← mul_assoc, two_zpow_mul_two_zpow]; norm_num
+  have hu2 : (2 : ℝ) ^ (-24 : Int) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  generalize (2 : ℝ) ^ (-150 : Int) = t at ht hw' hf hu1 ⊢
+  generalize ((x * y).toReal - x.toReal * y.toReal) = v at hw' hf ⊢
+  rcases hf with hf | hf
+  · have := mul_le_mul_of_nonneg_left hw' hu
+    have : (2 : ℝ) ^ (-24 : Int) * t ≤ t := mul_le_of_le_one_left ht.le hu2
+    linarith
+  · linarith
+
+/-- A float of absolute value at most `2 ^ (-150)` is zero. -/
+theorem toReal_eq_zero_of_abs_le {x : Float32} (h : |x.toReal| ≤ 2 ^ (-150 : Int)) :
+    x.toReal = 0 := by
+  by_contra h0
+  have := le_abs_toReal x h0
+  have : (2 : ℝ) ^ (-150 : Int) < 2 ^ (-149 : Int) :=
+    zpow_lt_zpow_right₀ (by norm_num) (by norm_num)
+  linarith
+
+/-- Zero divided by a finite non-zero float is zero. -/
+theorem toReal_div_of_toReal_eq_zero {x y : Float32} (h : (x / y).isFinite) (hy : y.isFinite)
+    (hx : x.toReal = 0) : (x / y).toReal = 0 := by
+  obtain ⟨-, -, h'⟩ := abs_toReal_div_sub_le x y h hy
+  rw [hx, zero_div, sub_zero, abs_zero, mul_zero] at h'
+  rcases h' with h' | h'
+  · exact abs_nonpos_iff.1 h'
+  · exact toReal_eq_zero_of_abs_le h'
+
 end Float32

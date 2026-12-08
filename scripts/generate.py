@@ -40,6 +40,7 @@ def translate(text: str, src: str) -> str:
         text = text.replace(name, f"\0{i}\0")
     text = re.sub(r"\bFloat\b", "Float32", text)
     text = re.sub(r"\bComplexFloat\b", "ComplexFloat32", text)
+    text = re.sub(r"\bBridgeFloat\.Scalar\b", "BridgeFloat.Scalar32", text)
     text = re.sub(r"\bbinary64\b", "binary32", text)
     text = re.sub(r"\bUInt64\b", "UInt32", text).replace("toUInt64", "toUInt32")
     text = re.sub(r"(?<![\w.])(0x[0-9A-F]+|\d+)\b",

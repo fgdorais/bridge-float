@@ -4,12 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import BridgeFloat.Float
+public import BridgeFloat.Scalar
 public import BridgeFloat.Real.TwoProd
 public import BatteriesComplexFloat.ComplexFloat.Basic
 public import Mathlib.Basic.Complex.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.FieldSimp
 
 /-!
 # `ComplexFloat` and the complex numbers
@@ -249,5 +250,121 @@ theorem abs_mul_sub_le (z w : ComplexFloat) (h : (z * w).isFinite)
   simp only [toComplex_re, toComplex_im, Complex.mul_re, Complex.mul_im]
   exact ⟨abs_compensated_sub_sub_le _ _ _ _ hre hf.1 h₁ h₂,
     abs_compensated_add_sub_le _ _ _ _ him hf.2 h₃ h₄⟩
+
+/-- Error bound for `dotFma p q r s`, Kahan's algorithm for `p q + r s`: relative error at most
+`2 u + u ^ 2`, up to a term `u ^ 2 (1 + u) |r s|` and an absolute term below `5 η`. -/
+theorem abs_dotFma_sub_le (p q r s : Float) (h : (dotFma p q r s).isFinite) :
+    |(dotFma p q r s).toReal - (p.toReal * q.toReal + r.toReal * s.toReal)| ≤
+      (2 * 2 ^ (-53 : Int) + (2 ^ (-53 : Int)) ^ 2) * |p.toReal * q.toReal + r.toReal * s.toReal| +
+        (2 ^ (-53 : Int)) ^ 2 * (1 + 2 ^ (-53 : Int)) * |r.toReal * s.toReal| +
+        (1 + 2 ^ (-53 : Int)) * (4 + 2 ^ (-53 : Int)) * 2 ^ (-1075 : Int) := by
+  simp only [dotFma] at h ⊢
+  obtain ⟨hf, he, hx⟩ := Float.abs_toReal_sub_sub_le _ _ h
+  obtain ⟨-, -, hw, hf'⟩ := Float.abs_toReal_fma_sub_le _ _ _ hf
+  obtain ⟨-, -, hw'⟩ := Float.abs_toReal_mul_sub_le _ _ hw
+  have hu : (0 : ℝ) ≤ 2 ^ (-53 : Int) := by positivity
+  have hη : (0 : ℝ) ≤ 2 ^ (-1075 : Int) := by positivity
+  refine (abs_kahan_sub_le hu (Float.abs_toReal_fma_neg_left_mul_sub_le he)
+    (abs_le_add_of_or hu hη hw') (abs_le_add_of_or hu hη hf') hx).trans (le_of_eq ?_)
+  ring
+
+/-- `divScaled n d s` is `n / d * 2 ^ s` with relative error at most `2 u + u ^ 2` or absolute
+error at most `2 ^ (-1074)`. -/
+theorem abs_divScaled_sub_le {n d : Float} {s : Int} (h : (divScaled n d s).isFinite)
+    (hd : d.isFinite) (hd0 : d.toReal ≠ 0) :
+    |(divScaled n d s).toReal - n.toReal / d.toReal * 2 ^ s| ≤
+      (2 * 2 ^ (-53 : Int) + (2 ^ (-53 : Int)) ^ 2) * |n.toReal / d.toReal * 2 ^ s| +
+        2 ^ (-1074 : Int) := by
+  have hu : (0 : ℝ) ≤ 2 ^ (-53 : Int) := by positivity
+  have hη : (0 : ℝ) ≤ 2 ^ (-1074 : Int) := by positivity
+  have hX := abs_nonneg (n.toReal / d.toReal * 2 ^ s)
+  obtain ⟨ed, hed⟩ := Float.exists_exponent?_eq_some hd hd0
+  obtain ⟨-, hdl, hdh⟩ := Float.exponent?_eq_some hed
+  cases hen : n.exponent? with
+  | none =>
+    simp only [divScaled, hen, hed] at h ⊢
+    have hq := Float.isFinite_of_isFinite_ldexp h
+    have hn := (Float.abs_toReal_div_sub_le n d hq hd).1
+    have hn0 : n.toReal = 0 := (Float.exponent?_eq_none_iff.1 hen).resolve_left (by simp [hn])
+    have hq0 := Float.toReal_div_of_toReal_eq_zero hq hd hn0
+    rw [hn0, zero_div, zero_mul, sub_zero, abs_zero, mul_zero, zero_add]
+    rcases Float.abs_toReal_ldexp_sub_le h with h' | h' <;>
+      simp only [hq0, zero_mul, sub_zero, abs_zero, mul_zero] at h' <;> linarith
+  | some en =>
+    simp only [divScaled, hen, hed] at h ⊢
+    obtain ⟨hn, hnl, hnh⟩ := Float.exponent?_eq_some hen
+    -- the operands scaled to `[1, 2)`
+    have hscale : ∀ {x : Float} {e : Int}, 2 ^ e ≤ |x.toReal| → |x.toReal| < 2 ^ (e + 1) →
+        1 ≤ |x.toReal * 2 ^ (-e)| ∧ |x.toReal * 2 ^ (-e)| < 2 := fun {x e} hl hh => by
+      rw [abs_mul_two_zpow]
+      have hp : (0 : ℝ) < 2 ^ (-e) := zpow_pos (by norm_num) _
+      have h₁ : (2 : ℝ) ^ e * 2 ^ (-e) = 1 := by rw [two_zpow_mul_two_zpow]; simp
+      have h₂ : (2 : ℝ) ^ (e + 1) * 2 ^ (-e) = 2 := by rw [two_zpow_mul_two_zpow]; norm_num
+      constructor
+      · calc (1 : ℝ) = 2 ^ e * 2 ^ (-e) := h₁.symm
+          _ ≤ _ := mul_le_mul_of_nonneg_right hl hp.le
+      · calc |x.toReal| * 2 ^ (-e) < 2 ^ (e + 1) * 2 ^ (-e) := mul_lt_mul_of_pos_right hh hp
+          _ = 2 := h₂
+    have hfin : ∀ {x : Float} {e : Int}, x.isFinite → 2 ^ e ≤ |x.toReal| →
+        |x.toReal| < 2 ^ (e + 1) → (Float.ldexp x (-e)).isFinite ∧
+          (Float.ldexp x (-e)).toReal = x.toReal * 2 ^ (-e) := fun {x e} hx hl hh => by
+      obtain ⟨h₁, h₂⟩ := hscale hl hh
+      have h2 : (2 : ℝ) ≤ 2 ^ (1023 : Int) := by
+        calc (2 : ℝ) = 2 ^ (1 : Int) := by norm_num
+          _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+      have hf := Float.isFinite_ldexp hx (h₂.le.trans h2)
+      have h1 : (2 : ℝ) ^ (-1022 : Int) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+      exact ⟨hf, Float.toReal_ldexp hf (.inr (h1.trans h₁))⟩
+    obtain ⟨hn1, en1⟩ := hfin hn hnl hnh
+    obtain ⟨hd1, ed1⟩ := hfin hd hdl hdh
+    obtain ⟨hN1, hN2⟩ := hscale hnl hnh
+    obtain ⟨hD1, hD2⟩ := hscale hdl hdh
+    have hq := Float.isFinite_of_isFinite_ldexp h
+    obtain ⟨-, -, hqd⟩ := Float.abs_toReal_div_sub_le _ _ hq hd1
+    rw [en1, ed1] at hqd
+    have hr := Float.abs_toReal_ldexp_sub_le h
+    generalize ((Float.ldexp n (-en)) / (Float.ldexp d (-ed))).toReal = q at hqd hr
+    have hv : n.toReal * 2 ^ (-en) / (d.toReal * 2 ^ (-ed)) * 2 ^ (en - ed + s) =
+        n.toReal / d.toReal * 2 ^ s := by
+      have h₁ : (2 : ℝ) ^ (en - ed + s) = 2 ^ en * 2 ^ (-ed) * 2 ^ s := by
+        rw [two_zpow_mul_two_zpow, two_zpow_mul_two_zpow]; ring_nf
+      have h₂ : (2 : ℝ) ^ (-en) * 2 ^ en = 1 := by rw [two_zpow_mul_two_zpow]; simp
+      have h₃ : (2 : ℝ) ^ (-ed) ≠ 0 := (zpow_pos (by norm_num) _).ne'
+      rw [h₁]
+      field_simp
+      rw [mul_assoc, h₂, mul_one]
+    have hvl : 1 / 2 ≤ |n.toReal * 2 ^ (-en) / (d.toReal * 2 ^ (-ed))| := by
+      rw [abs_div]
+      rw [le_div_iff₀ (by linarith : (0 : ℝ) < |d.toReal * 2 ^ (-ed)|)]
+      linarith
+    generalize n.toReal * 2 ^ (-en) / (d.toReal * 2 ^ (-ed)) = v at hqd hv hvl
+    have hqv : |q - v| ≤ 2 ^ (-53 : Int) * |v| := by
+      rcases hqd with hqd | hqd
+      · exact hqd
+      · refine hqd.trans ?_
+        calc (2 : ℝ) ^ (-1075 : Int) = 2 ^ (-53 : Int) * 2 ^ (-1022 : Int) := by
+              rw [two_zpow_mul_two_zpow]; norm_num
+          _ ≤ 2 ^ (-53 : Int) * (1 / 2) := by
+              gcongr
+              rw [show (1 / 2 : ℝ) = 2 ^ (-1 : Int) by norm_num]
+              exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+          _ ≤ _ := by gcongr
+    have hK : (0 : ℝ) < 2 ^ (en - ed + s) := zpow_pos (by norm_num) _
+    have h₁ : |q * 2 ^ (en - ed + s) - n.toReal / d.toReal * 2 ^ s| ≤
+        2 ^ (-53 : Int) * |n.toReal / d.toReal * 2 ^ s| := by
+      rw [← hv, ← sub_mul, abs_mul_two_zpow, abs_mul_two_zpow, ← mul_assoc]
+      exact mul_le_mul_of_nonneg_right hqv hK.le
+    have h₂ : |q * 2 ^ (en - ed + s)| ≤
+        (1 + 2 ^ (-53 : Int)) * |n.toReal / d.toReal * 2 ^ s| := by
+      have := abs_add_le (n.toReal / d.toReal * 2 ^ s)
+        (q * 2 ^ (en - ed + s) - n.toReal / d.toReal * 2 ^ s)
+      rw [add_sub_cancel] at this
+      linarith
+    have h₃ := abs_sub_le (Float.ldexp (Float.ldexp n (-en) / Float.ldexp d (-ed))
+      (en - ed + s)).toReal (q * 2 ^ (en - ed + s)) (n.toReal / d.toReal * 2 ^ s)
+    rcases hr with hr | hr
+    · have := mul_le_mul_of_nonneg_left h₂ hu
+      nlinarith
+    · nlinarith
 
 end ComplexFloat
