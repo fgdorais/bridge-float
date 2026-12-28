@@ -100,6 +100,25 @@ theorem isFinite_add {spec : Format} {a b : UnpackedFloat} (ha : a.isFinite) (hb
   cases a <;> cases b <;>
     first | exact isFinite_normalize .. | (simp only [add]; split <;> rfl) | simp_all [isFinite, add]
 
+/-- The difference of finite floats is finite before packing (packing may still overflow). -/
+theorem isFinite_sub {spec : Format} {a b : UnpackedFloat} (ha : a.isFinite) (hb : b.isFinite) :
+    (sub spec a b).isFinite := by
+  cases a <;> cases b <;>
+    first
+    | exact isFinite_normalize ..
+    | (simp only [sub]; split <;> rfl)
+    | simp_all [isFinite, sub]
+
+/-- `fma` of finite floats is finite before packing (packing may still overflow). -/
+theorem isFinite_fma {spec : Format} {a b c : UnpackedFloat} (ha : a.isFinite) (hb : b.isFinite)
+    (hc : c.isFinite) : (fma spec a b c).isFinite := by
+  cases a <;> cases b <;> cases c <;>
+    first
+    | exact isFinite_normalize ..
+    | exact isFinite_roundWithAccuracy ..
+    | (simp only [fma]; split <;> rfl)
+    | simp_all [isFinite, fma]
+
 /-- A canonical float below `2 ^ 2 ^ (exponentBits - 1)` survives packing and unpacking. -/
 theorem isFinite_unpack_pack_of_lt {spec : Format} {r : UnpackedFloat} (hc : Canonical spec r)
     (hf : r.isFinite) {E : Int} (hE : ((2 ^ (spec.exponentBits - 1) : Nat) : Int) = E)

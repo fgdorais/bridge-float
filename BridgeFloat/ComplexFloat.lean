@@ -228,14 +228,33 @@ theorem abs_compensated_add_sub_le (a c b d : Float)
     refine abs_compensated_add_le (t := 0) hu (by linarith) (by linarith) hb1 hb2 hs ht ?_
     simp only [add_zero, sub_self, abs_zero]; positivity
 
+/-- If `z * w` is finite, so are the four real products `z.re * w.re`, `z.im * w.im`,
+`z.re * w.im` and `z.im * w.re`. -/
+theorem isFinite_products_of_isFinite_mul {z w : ComplexFloat} (h : (z * w).isFinite) :
+    (z.re * w.re).isFinite ∧ (z.im * w.im).isFinite ∧ (z.re * w.im).isFinite ∧
+      (z.im * w.re).isFinite := by
+  have hf := (isFinite_iff _).1 h
+  rw [mul_eq_of_isFinite z w h] at hf
+  obtain ⟨h₁, h₂⟩ := hf
+  dsimp only at h₁ h₂
+  have k₁ : (z.re * w.re - z.im * w.im).isFinite := by
+    split at h₁
+    · exact (Float.isFinite_of_isFinite_add h₁).1
+    · exact h₁
+  have k₂ : (z.re * w.im + z.im * w.re).isFinite := by
+    split at h₂
+    · exact (Float.isFinite_of_isFinite_add h₂).1
+    · exact h₂
+  obtain ⟨p₁, p₂⟩ := Float.isFinite_of_isFinite_sub k₁
+  obtain ⟨p₃, p₄⟩ := Float.isFinite_of_isFinite_add k₂
+  exact ⟨p₁, p₂, p₃, p₄⟩
+
 /-- Error bound for `*`: if `z * w` is finite, the four exact products `z.re * w.re`,
 `z.im * w.im`, `z.re * w.im`, `z.im * w.re` are each zero or at least `2 ^ (-969)` in
-absolute value, and the two recovered error terms are finite, then each part of the product has
-relative error at most `2 u + u ^ 2` plus `2 u ^ 2 (1 + u)` times the sum of the absolute values
-of its two exact products, `u = 2 ^ (-53)`. -/
+absolute value, then each part of the product has relative error at most `2 u + u ^ 2` plus
+`2 u ^ 2 (1 + u)` times the sum of the absolute values of its two exact products,
+`u = 2 ^ (-53)`. -/
 theorem abs_mul_sub_le (z w : ComplexFloat) (h : (z * w).isFinite)
-    (hre : (Float.mulErr z.re w.re - Float.mulErr z.im w.im).isFinite)
-    (him : (Float.mulErr z.re w.im + Float.mulErr z.im w.re).isFinite)
     (h₁ : z.re.toReal * w.re.toReal = 0 ∨ 2 ^ (-969 : Int) ≤ |z.re.toReal * w.re.toReal|)
     (h₂ : z.im.toReal * w.im.toReal = 0 ∨ 2 ^ (-969 : Int) ≤ |z.im.toReal * w.im.toReal|)
     (h₃ : z.re.toReal * w.im.toReal = 0 ∨ 2 ^ (-969 : Int) ≤ |z.re.toReal * w.im.toReal|)
@@ -248,6 +267,9 @@ theorem abs_mul_sub_le (z w : ComplexFloat) (h : (z * w).isFinite)
       (2 * 2 ^ (-53 : Int) + (2 ^ (-53 : Int)) ^ 2) * |(z.toComplex * w.toComplex).im| +
         2 * (2 ^ (-53 : Int)) ^ 2 * (1 + 2 ^ (-53 : Int)) *
           (|z.re.toReal * w.im.toReal| + |z.im.toReal * w.re.toReal|) := by
+  obtain ⟨p₁, p₂, p₃, p₄⟩ := isFinite_products_of_isFinite_mul h
+  have hre := Float.isFinite_mulErr_sub_mulErr p₁ p₂
+  have him := Float.isFinite_mulErr_add_mulErr p₃ p₄
   have hf := (isFinite_iff _).1 h
   rw [mul_eq_of_isFinite z w h] at hf ⊢
   simp only [toComplex_re, toComplex_im, Complex.mul_re, Complex.mul_im]
