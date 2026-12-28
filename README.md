@@ -36,13 +36,18 @@ models. This library proves, from the models themselves:
   `ComplexFloat`, each part of a sum has the same bound with the absolute values of that part,
   and if every product meets the underflow hypotheses of `*`, the real part of a dot product is
   within `((1 + u) ^ (n + 3) - 1) (|s.re| + ∑ (|aᵢ cᵢ| + |bᵢ dᵢ|))` of the exact one
-  (`|aᵢ dᵢ| + |bᵢ cᵢ|` for the imaginary part).
+  (`|aᵢ dᵢ| + |bᵢ cᵢ|` for the imaginary part);
+- one element of `axpy`: a finite `a * x + y` is within
+  `((1 + u) ^ 2 - 1) (|a x| + |y|) + (1 + u) η` of `a x + y`, and with the textbook complex
+  product, the real part of `y + a x` is within
+  `((1 + u) ^ 3 - 1) (|y.re| + |a.re x.re| + |a.im x.im|) + 2 (1 + u) ^ 2 η` of the exact one
+  (`|a.re x.im| + |a.im x.re|` for the imaginary part).
 
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
-`BridgeFloat/Sum32.lean` and `BridgeFloat/ComplexSum32.lean` are generated from
-`BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean`, `BridgeFloat/ComplexFloat.lean`,
-`BridgeFloat/Sum.lean` and `BridgeFloat/ComplexSum.lean` by `python3 scripts/generate.py`; edit
-the `Float` files and rerun the script.
+`BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean` and `BridgeFloat/Axpy32.lean` are
+generated from `BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean`, `BridgeFloat/ComplexFloat.lean`,
+`BridgeFloat/Sum.lean`, `BridgeFloat/ComplexSum.lean` and `BridgeFloat/Axpy.lean` by
+`python3 scripts/generate.py`; edit the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 
