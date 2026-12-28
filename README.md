@@ -13,10 +13,12 @@ models. This library proves, from the models themselves:
 - exact operations: negation, absolute value, scaling by a power of two without underflow, and
   the error-free product `fma a b (-(a * b)) = a * b - fl(a * b)`;
 - that `<`, `≤`, `==`, `maximum` and `minimum` agree with the real values on finite floats;
-- the range of floats (`|x| < 2 ^ 1024`, and `|x| ≥ 2 ^ (-1074)` unless zero) and that a product
-  or sum of finite floats at most `2 ^ 1023` in absolute value does not overflow;
+- the range of floats (`|x| < 2 ^ 1024`, and `|x| ≥ 2 ^ (-1074)` unless zero) and that a sum,
+  difference, product or `fma` of finite floats at most `2 ^ 1023` in absolute value does not
+  overflow;
 - for the `Float` helpers of batteries-complex-float: `twoPow n = 2 ^ n`, `ldexp` exact or with
-  relative error `u` or absolute error `2 η`, and the bounds `2 ^ e ≤ |x| < 2 ^ (e + 1)` of
+  relative error `u` or absolute error `2 η`, `mulErr` of a finite product finite and at most
+  `2 ^ 1022`, and the bounds `2 ^ e ≤ |x| < 2 ^ (e + 1)` of
   `exponent? x = some e`, and `|hypot x y - √(x ^ 2 + y ^ 2)| ≤ 2 u √(x ^ 2 + y ^ 2) + 2 ^ (-1074)`
   for a finite result;
 - for `ComplexFloat` and `ComplexFloat32` from
