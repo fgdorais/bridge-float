@@ -32,11 +32,16 @@ models. This library proves, from the models themselves:
 - recursive summation and dot products in the order of reference BLAS, as `List.foldl`: with
   `n` terms and a finite result, `((s + x₁) + x₂) + ⋯` is within `((1 + u) ^ n - 1) (|s| + ∑ |xᵢ|)`
   of the exact sum, and `((s + x₁ y₁) + x₂ y₂) + ⋯` is within
-  `((1 + u) ^ (n + 1) - 1) (|s| + ∑ |xᵢ yᵢ|) + (1 + u) ^ n n η` of the exact dot product.
+  `((1 + u) ^ (n + 1) - 1) (|s| + ∑ |xᵢ yᵢ|) + (1 + u) ^ n n η` of the exact dot product. For
+  `ComplexFloat`, each part of a sum has the same bound with the absolute values of that part,
+  and if every product meets the underflow hypotheses of `*`, the real part of a dot product is
+  within `((1 + u) ^ (n + 3) - 1) (|s.re| + ∑ (|aᵢ cᵢ| + |bᵢ dᵢ|))` of the exact one
+  (`|aᵢ dᵢ| + |bᵢ cᵢ|` for the imaginary part).
 
-`BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean` and
-`BridgeFloat/Sum32.lean` are generated from `BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean`,
-`BridgeFloat/ComplexFloat.lean` and `BridgeFloat/Sum.lean` by `python3 scripts/generate.py`; edit
+`BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
+`BridgeFloat/Sum32.lean` and `BridgeFloat/ComplexSum32.lean` are generated from
+`BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean`, `BridgeFloat/ComplexFloat.lean`,
+`BridgeFloat/Sum.lean` and `BridgeFloat/ComplexSum.lean` by `python3 scripts/generate.py`; edit
 the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.

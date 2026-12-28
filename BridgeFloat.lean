@@ -26,6 +26,8 @@ public import BridgeFloat.Scalar
 public import BridgeFloat.Scalar32
 public import BridgeFloat.Sum
 public import BridgeFloat.Sum32
+public import BridgeFloat.ComplexSum
+public import BridgeFloat.ComplexSum32
 
 /-!
 # Bridge from `Float` to the reals
