@@ -24,6 +24,7 @@ public import BridgeFloat.Real.Sum
 public import BridgeFloat.Real.Axpy
 public import BridgeFloat.Real.Gemv
 public import BridgeFloat.Real.ComplexGemv
+public import BridgeFloat.Real.Gemm
 public import BridgeFloat.Real.TwoProd
 public import BridgeFloat.Scalar
 public import BridgeFloat.Scalar32
@@ -37,6 +38,10 @@ public import BridgeFloat.Gemv
 public import BridgeFloat.Gemv32
 public import BridgeFloat.ComplexGemv
 public import BridgeFloat.ComplexGemv32
+public import BridgeFloat.Gemm
+public import BridgeFloat.Gemm32
+public import BridgeFloat.ComplexGemm
+public import BridgeFloat.ComplexGemm32
 
 /-!
 # Bridge from `Float` to the reals
