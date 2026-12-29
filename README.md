@@ -41,12 +41,17 @@ models. This library proves, from the models themselves:
   `((1 + u) ^ 2 - 1) (|a x| + |y|) + (1 + u) η` of `a x + y`, and with the textbook complex
   product, the real part of `y + a x` is within
   `((1 + u) ^ 3 - 1) (|y.re| + |a.re x.re| + |a.im x.im|) + 2 (1 + u) ^ 2 η` of the exact one
-  (`|a.re x.im| + |a.im x.re|` for the imaginary part).
+  (`|a.re x.im| + |a.im x.re|` for the imaginary part);
+- one element of real `gemv`, in the two loop orders of the reference BLAS: without transpose,
+  `((s + (α * x₁) * a₁) + (α * x₂) * a₂) + ⋯` is within
+  `((1 + u) ^ (n + 2) - 1) (|s| + ∑ |α xᵢ aᵢ|) + (1 + u) ^ (n + 1) η ∑ |aᵢ| + (1 + u) ^ n n η` of
+  `s + α ∑ xᵢ aᵢ`, and with transpose, `b + α * ((0 + a₁ * x₁) + ⋯)` is within
+  `((1 + u) ^ (n + 3) - 1) (|b| + |α| ∑ |aᵢ xᵢ|) + (1 + u) η + (1 + u) ^ (n + 2) |α| n η` of
+  `b + α ∑ aᵢ xᵢ`.
 
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
-`BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean` and `BridgeFloat/Axpy32.lean` are
-generated from `BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean`, `BridgeFloat/ComplexFloat.lean`,
-`BridgeFloat/Sum.lean`, `BridgeFloat/ComplexSum.lean` and `BridgeFloat/Axpy.lean` by
+`BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean` and
+`BridgeFloat/Gemv32.lean` are generated from the files of the same name without `32` by
 `python3 scripts/generate.py`; edit the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
