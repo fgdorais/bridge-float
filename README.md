@@ -47,12 +47,19 @@ models. This library proves, from the models themselves:
   `((1 + u) ^ (n + 2) - 1) (|s| + ∑ |α xᵢ aᵢ|) + (1 + u) ^ (n + 1) η ∑ |aᵢ| + (1 + u) ^ n n η` of
   `s + α ∑ xᵢ aᵢ`, and with transpose, `b + α * ((0 + a₁ * x₁) + ⋯)` is within
   `((1 + u) ^ (n + 3) - 1) (|b| + |α| ∑ |aᵢ xᵢ|) + (1 + u) η + (1 + u) ^ (n + 2) |α| n η` of
-  `b + α ∑ aᵢ xᵢ`.
+  `b + α ∑ aᵢ xᵢ`;
+- one element of complex `gemv`, with the textbook product `ComplexFloat.mulTextbook` (what the
+  reference BLAS computes when the result is finite) and `‖z‖ = |z.re| + |z.im|`: each part is
+  within `((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖ ∑ ‖xᵢ‖ ‖aᵢ‖) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖ +
+  2 (1 + u) ^ (n + 1) n η` of the exact part without transpose, and within
+  `((1 + u) ^ (n + 5) - 1) (|b| + ‖α‖ ∑ ‖aᵢ‖ ‖xᵢ‖) + 2 (1 + u) ^ (n + 4) ‖α‖ n η + 2 (1 + u) ^ 2 η`
+  with transpose (or conjugate transpose, with conjugated `aᵢ`).
 
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
-`BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean` and
-`BridgeFloat/Gemv32.lean` are generated from the files of the same name without `32` by
-`python3 scripts/generate.py`; edit the `Float` files and rerun the script.
+`BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
+`BridgeFloat/Gemv32.lean` and `BridgeFloat/ComplexGemv32.lean` are generated from the files of
+the same name without `32` by `python3 scripts/generate.py`; edit the `Float` files and rerun
+the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 

@@ -20,7 +20,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = {"Float.lean": "Float32.lean", "Scalar.lean": "Scalar32.lean",
            "ComplexFloat.lean": "ComplexFloat32.lean", "Sum.lean": "Sum32.lean",
            "ComplexSum.lean": "ComplexSum32.lean", "Axpy.lean": "Axpy32.lean",
-           "Gemv.lean": "Gemv32.lean"}
+           "Gemv.lean": "Gemv32.lean",
+           "ComplexGemv.lean": "ComplexGemv32.lean"}
 # Constants of binary64 and binary32, as integer literals:
 # * the precision p (u = 2 ^ -p), the stored mantissa bits p - 1, and p + 1;
 # * η = 2 ^ (minExponent - 1), the smallest subnormal and normal numbers, 2 ^ (minExponent - 6);
