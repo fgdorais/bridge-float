@@ -70,7 +70,8 @@ models. This library proves, from the models themselves:
 `BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
 `BridgeFloat/Gemv32.lean`, `BridgeFloat/ComplexGemv32.lean`, `BridgeFloat/Gemm32.lean`,
 `BridgeFloat/ComplexGemm32.lean` and `BridgeFloat/Trsv32.lean` are generated from the files of
-the same name without `32` by `python3 scripts/generate.py`; edit the `Float` files and rerun the script.
+the same name without `32` by `python3 scripts/generate.py`;
+edit the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 
