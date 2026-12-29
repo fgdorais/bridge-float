@@ -21,6 +21,7 @@ public import BridgeFloat.Real.Range
 public import BridgeFloat.Real.Round
 public import BridgeFloat.Real.StandardModel
 public import BridgeFloat.Real.Sum
+public import BridgeFloat.Real.Axpy
 public import BridgeFloat.Real.TwoProd
 public import BridgeFloat.Scalar
 public import BridgeFloat.Scalar32
@@ -28,6 +29,8 @@ public import BridgeFloat.Sum
 public import BridgeFloat.Sum32
 public import BridgeFloat.ComplexSum
 public import BridgeFloat.ComplexSum32
+public import BridgeFloat.Axpy
+public import BridgeFloat.Axpy32
 
 /-!
 # Bridge from `Float` to the reals
