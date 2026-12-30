@@ -67,10 +67,15 @@ models. This library proves, from the models themselves:
   `b - ∑ xᵢ yᵢ`. The terms are a list, so this covers both triangles, with or without transpose;
 - one element of complex `trsv`, with the textbook product: with a unit diagonal each part is within
   `((1 + u) ^ (n + 2) - 1) (|b| + ∑ ‖xᵢ‖ ‖yᵢ‖) + 2 (1 + u) ^ (n + 1) n η` of the exact part of
-  `b - ∑ xᵢ yᵢ`; otherwise, given a bound `‖a y - z‖ ≤ ε ‖z‖ + δ` for the division (gfortran's
-  division, which the reference BLAS uses, is not modelled yet), the row residual is
+  `b - ∑ xᵢ yᵢ`; otherwise, given a bound `‖a y - z‖ ≤ ε ‖z‖ + δ` for the division, the row
+  residual is
   `‖b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`
-  with `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`.
+  with `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`;
+- gfortran's complex division (libgcc's `__divdc3`: Smith's algorithm with scaling, which the
+  reference BLAS uses), as `ComplexFloat.divGfortran`, `Float` only: if `w` is finite and
+  non-zero with parts at most `2 ^ 969` in absolute value and `q = z / w` is finite, then
+  `‖w q - z‖ ≤ 2 ^ (-45) ‖z‖ + 2 ^ (-1068) (1 + ‖w‖)`; plugged into the bound above, this gives
+  the row residual of complex `trsv` with a non-unit diagonal.
 
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
 `BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
