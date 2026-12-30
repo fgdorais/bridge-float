@@ -59,13 +59,19 @@ models. This library proves, from the models themselves:
   `((1 + u) ^ (n + 3) - 1) (|α| ∑ |aᵢ bᵢ| + |β c|) + (1 + u) ^ (n + 2) |α| n η + 2 (1 + u) η` of
   `α ∑ aᵢ bᵢ + β c` (`α * D` alone has `n + 2`, `n + 1` and `η`); for complex numbers each part is
   within `((1 + u) ^ (n + 5) - 1) (‖α‖ ∑ ‖aᵢ‖ ‖bᵢ‖ + ‖β‖ ‖c‖) + 2 (1 + u) ^ (n + 4) ‖α‖ n η +
-  4 (1 + u) ^ 2 η` (`α D` alone has `n + 4`, `n + 3` and `2 (1 + u) η`).
+  4 (1 + u) ^ 2 η` (`α D` alone has `n + 4`, `n + 3` and `2 (1 + u) η`);
+- one element of real `trsv`, `y = ((b - x₁ * y₁) - x₂ * y₂ - ⋯) / a`, as a row residual (backward
+  error): `|b - ∑ xᵢ yᵢ - a y| ≤ ((1 + u) ^ (n + 2) - 1) (|b| + ∑ |xᵢ yᵢ|) +
+  (1 + u) ^ (n + 1) n η + |a| η`; with a unit diagonal there is no division, and the computed
+  value is within `((1 + u) ^ (n + 1) - 1) (|b| + ∑ |xᵢ yᵢ|) + (1 + u) ^ n n η` of
+  `b - ∑ xᵢ yᵢ`. The terms are a list, so this covers both triangles, with or without transpose.
 
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
 `BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
-`BridgeFloat/Gemv32.lean`, `BridgeFloat/ComplexGemv32.lean`, `BridgeFloat/Gemm32.lean` and
-`BridgeFloat/ComplexGemm32.lean` are generated from the files of the same name without `32` by
-`python3 scripts/generate.py`; edit the `Float` files and rerun the script.
+`BridgeFloat/Gemv32.lean`, `BridgeFloat/ComplexGemv32.lean`, `BridgeFloat/Gemm32.lean`,
+`BridgeFloat/ComplexGemm32.lean` and `BridgeFloat/Trsv32.lean` are generated from the files of
+the same name without `32` by `python3 scripts/generate.py`;
+edit the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 
