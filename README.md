@@ -64,13 +64,19 @@ models. This library proves, from the models themselves:
   error): `|b - ∑ xᵢ yᵢ - a y| ≤ ((1 + u) ^ (n + 2) - 1) (|b| + ∑ |xᵢ yᵢ|) +
   (1 + u) ^ (n + 1) n η + |a| η`; with a unit diagonal there is no division, and the computed
   value is within `((1 + u) ^ (n + 1) - 1) (|b| + ∑ |xᵢ yᵢ|) + (1 + u) ^ n n η` of
-  `b - ∑ xᵢ yᵢ`. The terms are a list, so this covers both triangles, with or without transpose.
+  `b - ∑ xᵢ yᵢ`. The terms are a list, so this covers both triangles, with or without transpose;
+- one element of complex `trsv`, with the textbook product: with a unit diagonal each part is within
+  `((1 + u) ^ (n + 2) - 1) (|b| + ∑ ‖xᵢ‖ ‖yᵢ‖) + 2 (1 + u) ^ (n + 1) n η` of the exact part of
+  `b - ∑ xᵢ yᵢ`; otherwise, given a bound `‖a y - z‖ ≤ ε ‖z‖ + δ` for the division (gfortran's
+  division, which the reference BLAS uses, is not modelled yet), the row residual is
+  `‖b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`
+  with `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`.
 
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
 `BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
 `BridgeFloat/Gemv32.lean`, `BridgeFloat/ComplexGemv32.lean`, `BridgeFloat/Gemm32.lean`,
-`BridgeFloat/ComplexGemm32.lean` and `BridgeFloat/Trsv32.lean` are generated from the files of
-the same name without `32` by `python3 scripts/generate.py`;
+`BridgeFloat/ComplexGemm32.lean`, `BridgeFloat/Trsv32.lean` and `BridgeFloat/ComplexTrsv32.lean`
+are generated from the files of the same name without `32` by `python3 scripts/generate.py`;
 edit the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.

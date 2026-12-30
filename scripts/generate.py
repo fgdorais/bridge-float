@@ -23,7 +23,8 @@ SOURCES = {"Float.lean": "Float32.lean", "Scalar.lean": "Scalar32.lean",
            "Gemv.lean": "Gemv32.lean",
            "ComplexGemv.lean": "ComplexGemv32.lean",
            "Gemm.lean": "Gemm32.lean", "ComplexGemm.lean": "ComplexGemm32.lean",
-           "Trsv.lean": "Trsv32.lean"}
+           "Trsv.lean": "Trsv32.lean",
+           "ComplexTrsv.lean": "ComplexTrsv32.lean"}
 # Constants of binary64 and binary32, as integer literals:
 # * the precision p (u = 2 ^ -p), the stored mantissa bits p - 1, and p + 1;
 # * η = 2 ^ (minExponent - 1), the smallest subnormal and normal numbers, 2 ^ (minExponent - 6);
@@ -51,7 +52,7 @@ def translate(text: str, src: str) -> str:
     text = re.sub(r"\bBridgeFloat\.Sum\b", "BridgeFloat.Sum32", text)
     text = re.sub(r"\bBridgeFloat\.ComplexSum\b", "BridgeFloat.ComplexSum32", text)
     text = re.sub(r"\bBridgeFloat\.Axpy\b", "BridgeFloat.Axpy32", text)
-    text = re.sub(r"\bBridgeFloat\.(Gemv|ComplexGemv|Gemm)\b", r"BridgeFloat.\g<1>32", text)
+    text = re.sub(r"\bBridgeFloat\.(Gemv|ComplexGemv|Gemm|Trsv)\b", r"BridgeFloat.\g<1>32", text)
     text = re.sub(r"\bbinary64\b", "binary32", text)
     text = re.sub(r"\bUInt64\b", "UInt32", text).replace("toUInt64", "toUInt32")
     text = re.sub(r"(?<![\w.])(0x[0-9A-F]+|\d+)\b",

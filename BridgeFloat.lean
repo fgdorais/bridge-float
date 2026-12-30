@@ -44,6 +44,8 @@ public import BridgeFloat.ComplexGemm
 public import BridgeFloat.ComplexGemm32
 public import BridgeFloat.Trsv
 public import BridgeFloat.Trsv32
+public import BridgeFloat.ComplexTrsv
+public import BridgeFloat.ComplexTrsv32
 
 /-!
 # Bridge from `Float` to the reals
