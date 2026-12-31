@@ -25,7 +25,7 @@ most `2 ^ 969` in absolute value, and `q = divGfortran z w` is finite, then
 `‖w q - z‖ ≤ 2 ^ (-45) ‖z‖ + 2 ^ (-1068) (1 + ‖w‖)`, where `‖z‖ = |z.re| + |z.im|`.
 
 This file is about `Float` only: in single precision, `__divsc3` computes in double precision
-instead.
+instead (see `ComplexFloat32.divGfortran`).
 -/
 
 public section
