@@ -71,11 +71,18 @@ models. This library proves, from the models themselves:
   residual is
   `‖b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`
   with `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`;
-- gfortran's complex division (libgcc's `__divdc3`: Smith's algorithm with scaling, which the
-  reference BLAS uses), as `ComplexFloat.divGfortran`, `Float` only: if `w` is finite and
+- gfortran's complex division, which the reference BLAS uses: in `Float`, libgcc's `__divdc3`
+  (Smith's algorithm with scaling), as `ComplexFloat.divGfortran`: if `w` is finite and
   non-zero with parts at most `2 ^ 969` in absolute value and `q = z / w` is finite, then
-  `‖w q - z‖ ≤ 2 ^ (-45) ‖z‖ + 2 ^ (-1068) (1 + ‖w‖)`; plugged into the bound above, this gives
-  the row residual of complex `trsv` with a non-unit diagonal.
+  `‖w q - z‖ ≤ 2 ^ (-45) ‖z‖ + 2 ^ (-1068) (1 + ‖w‖)`; in `Float32`, libgcc's `__divsc3` (the
+  textbook quotient computed in `Float`), as `ComplexFloat32.divGfortran`: if `w` is finite and
+  non-zero and `q` is finite, then `‖w q - z‖ ≤ 2 ^ (-22) ‖z‖ + 2 ^ (-148) ‖w‖`. Plugged into the
+  bound above, these give the row residual of complex `trsv` with a non-unit diagonal.
+- conversions between `Float32` and `Float` (`Float32.toFloat'` exact, `Float.toFloat32'` with
+  relative error `2 ^ (-24)` or absolute error `2 ^ (-150)`). Core's conversions are opaque in
+  this toolchain; these are copies of the definitions in core's development branch, which has a
+  logical model for them, and `ComplexFloat32.divGfortran` uses them. Until a release of core has
+  that model, the `Float32` division results are about these copies, not core's conversions.
 
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
 `BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
