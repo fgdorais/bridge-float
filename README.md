@@ -71,6 +71,13 @@ models. This library proves, from the models themselves:
   residual is
   `‖b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`
   with `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`;
+- one element of real `trsm`, which solves `op(A) X = α B` or `X op(A) = α B` as `trsv` does,
+  with `α` applied first (`fl(α b) - ∑ xᵢ yᵢ`, then `/ a`) or, for `X Aᵀ = α B`, last
+  (`fl(α ((b - ∑ xᵢ yᵢ) / a))`): with `α` first, the row residual is
+  `|α b - ∑ xᵢ yᵢ - a y| ≤ ((1 + u) ^ (n + 3) - 1) (|α b| + ∑ |xᵢ yᵢ|) +
+  (1 + u) ^ (n + 2) (n + 1) η + |a| η`; with `α` last,
+  `|α (b - ∑ xᵢ yᵢ) - a y| ≤ |α| ((1 + u) ^ (n + 3) - 1) (|b| + ∑ |xᵢ yᵢ|) +
+  |α| (1 + u) ^ (n + 2) n η + ((1 + u) |α| + 1) |a| η`; unit diagonals have similar bounds;
 - gfortran's complex division, which the reference BLAS uses: in `Float`, libgcc's `__divdc3`
   (Smith's algorithm with scaling), as `ComplexFloat.divGfortran`: if `w` is finite and
   non-zero with parts at most `2 ^ 969` in absolute value and `q = z / w` is finite, then
@@ -87,9 +94,9 @@ models. This library proves, from the models themselves:
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
 `BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
 `BridgeFloat/Gemv32.lean`, `BridgeFloat/ComplexGemv32.lean`, `BridgeFloat/Gemm32.lean`,
-`BridgeFloat/ComplexGemm32.lean`, `BridgeFloat/Trsv32.lean` and `BridgeFloat/ComplexTrsv32.lean`
-are generated from the files of the same name without `32` by `python3 scripts/generate.py`;
-edit the `Float` files and rerun the script.
+`BridgeFloat/ComplexGemm32.lean`, `BridgeFloat/Trsv32.lean`, `BridgeFloat/ComplexTrsv32.lean` and
+`BridgeFloat/Trsm32.lean` are generated from the files of the same name without `32` by
+`python3 scripts/generate.py`; edit the `Float` files and rerun the script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 
