@@ -68,18 +68,6 @@ theorem log2_le_log2_div_add (a b : Nat) (ha : a ≠ 0) (hb : 0 < b) :
     _ ≤ 2 ^ (b.log2 + 1) * 2 ^ ((a / b).log2 + 1) := Nat.mul_le_mul h2.le h3
     _ = 2 ^ ((a / b).log2 + b.log2 + 1).succ := by rw [← Nat.pow_add]; congr 1; lia
 
-/-- `log2 (M * 2 ^ d) = log2 M + d` for `M ≠ 0`. -/
-theorem log2_mul_two_pow (M d : Nat) (hM : M ≠ 0) : (M * 2 ^ d).log2 = M.log2 + d := by
-  have h0 : M * 2 ^ d ≠ 0 := Nat.mul_ne_zero hM (Nat.ne_of_gt (Nat.two_pow_pos d))
-  apply Nat.le_antisymm
-  · apply Nat.le_of_lt_succ
-    rw [Nat.log2_lt h0]
-    calc M * 2 ^ d < 2 ^ (M.log2 + 1) * 2 ^ d :=
-          Nat.mul_lt_mul_of_pos_right Nat.lt_log2_self (Nat.two_pow_pos d)
-      _ = 2 ^ (M.log2 + d).succ := by rw [← Nat.pow_add]; congr 1; lia
-  · rw [Nat.le_log2 h0, Nat.pow_add]
-    exact Nat.mul_le_mul_right _ (Nat.log2_self_le hM)
-
 /-- The target exponent is monotone. -/
 theorem _root_.Float.Model.Format.targetExponent_mono (spec : Format) {T T' : Int} (h : T ≤ T') :
     spec.targetExponent T ≤ spec.targetExponent T' := by
@@ -140,7 +128,7 @@ theorem div_error (spec : Format) (a b : UnpackedFloat) (ha : Canonical spec a)
     have he : te ≤ spec.targetExponent (totalExponent (m₁ * 2 ^ sh / m₂) te) := by
       refine hte2.trans (spec.targetExponent_mono ?_)
       have h1 := log2_le_log2_div_add (m₁ * 2 ^ sh) m₂ hm0 h₂
-      rw [log2_mul_two_pow m₁ sh (by lia)] at h1
+      rw [Nat.log2_mul_two_pow m₁ sh (by lia)] at h1
       simp only [totalExponent]; lia
     have hy := approximates_accuracyOfFraction (m₁ * 2 ^ sh / m₂) (m₁ * 2 ^ sh % m₂) m₂
       (Nat.mod_lt _ h₂)
@@ -162,22 +150,6 @@ theorem div_error (spec : Format) (a b : UnpackedFloat) (ha : Canonical spec a)
       linear_combination hdm
     rw [hv] at err
     exact err
-
-/-- `a ≤ Nat.sqrt n` when `a * a ≤ n`. -/
-theorem le_natSqrt {a n : Nat} (h : a * a ≤ n) : a ≤ n.sqrt := by
-  apply Nat.le_of_not_lt
-  intro hlt
-  have := Nat.lt_succ_sqrt n
-  have : n.sqrt.succ * n.sqrt.succ ≤ a * a := Nat.mul_le_mul hlt hlt
-  lia
-
-/-- The integer square root has at least half the bits. -/
-theorem log2_div_two_le_log2_sqrt (n : Nat) (hn : n ≠ 0) : n.log2 / 2 ≤ n.sqrt.log2 := by
-  have h1 : 2 ^ (n.log2 / 2) * 2 ^ (n.log2 / 2) ≤ n := by
-    rw [← Nat.pow_add]
-    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) (Nat.log2_self_le hn)
-  have h2 := le_natSqrt h1
-  exact (Nat.le_log2 (Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.two_pow_pos _) h2))).2 h2
 
 /-- The accuracy computed by `sqrtCore` for the integer square root `r` of `n`. -/
 theorem approximates_sqrt (n : Nat) :
@@ -234,11 +206,11 @@ theorem sqrt_error (spec : Format) (a : UnpackedFloat) (hfa : a.isFinite) (ha : 
     have hsh' : (sh : Int) = e - 2 * te := by rw [← hsh]; lia
     rw [Nat.shiftLeft_eq]
     have hm0 : m * 2 ^ sh ≠ 0 := Nat.mul_ne_zero (by lia) (Nat.ne_of_gt (Nat.two_pow_pos sh))
-    have hr0 : 0 < (m * 2 ^ sh).sqrt := le_natSqrt (by lia : 1 * 1 ≤ m * 2 ^ sh)
+    have hr0 : 0 < (m * 2 ^ sh).sqrt := Nat.le_sqrt.2 (by lia : 1 * 1 ≤ m * 2 ^ sh)
     have he : te ≤ spec.targetExponent (totalExponent (m * 2 ^ sh).sqrt te) := by
       refine hte2.trans (spec.targetExponent_mono ?_)
-      have h1 := log2_div_two_le_log2_sqrt (m * 2 ^ sh) hm0
-      rw [log2_mul_two_pow m sh (by lia)] at h1
+      have h1 := (Nat.log2_sqrt (m * 2 ^ sh)).ge
+      rw [Nat.log2_mul_two_pow m sh (by lia)] at h1
       simp only [totalExponent]; lia
     obtain ⟨c, f, err⟩ := roundWithAccuracy_error spec .positive _ te _ _
       (approximates_sqrt (m * 2 ^ sh)) (by lia) he

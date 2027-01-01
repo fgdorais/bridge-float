@@ -12,11 +12,13 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
+import Std.Tactic.BVDecide
 
 /-!
 # Scalar helpers of `ComplexFloat32`
 
-Lemmas about the `Float32` helpers that batteries-complex-float builds from bit patterns:
+Lemmas about the `Float32` helpers that batteries-complex-float uses, from Batteries and from
+batteries-complex-float itself:
 
 * `twoPow n` is `2 ^ n` for `-126 ≤ n ≤ 127`;
 * `ldexp x n` is exact when `n ≥ 0` or the result is at least `2 ^ (-126)`, and otherwise has
@@ -30,12 +32,6 @@ public section
 open Float.Model Float.Model.UnpackedFloat BridgeFloat
 
 namespace Float32
-
-/-- The biased exponent field of a bit pattern. -/
-theorem toNat_exponentField (b : UInt32) :
-    ((b >>> 23) &&& 0xFF).toNat = (unpackExponent (spec := .binary32) b.toBitVec).toNat := by
-  simp only [UInt32.toNat_and, UInt32.toNat_shiftRight, unpackExponent, BitVec.extractLsb'_toNat]
-  exact Nat.and_two_pow_sub_one_eq_mod _ 8
 
 /-- The bit pattern of `twoPow n` unpacks to `2 ^ 23 * 2 ^ (n - 23)`. -/
 theorem unpack_twoPow_bits (n : Int) (h1 : -126 ≤ n) (h2 : n ≤ 127) :
@@ -65,16 +61,11 @@ theorem unpack_twoPow_bits (n : Int) (h1 : -126 ≤ n) (h2 : n ≤ 127) :
   congr 1
   · simp [Format.exponentBias]; lia
 
-/-- The unpacked model of `ofBits a` is the unpacked bit pattern. -/
-theorem toModel_unpack_ofBits (a : UInt32) :
-    (ofBits a).toModel.unpack = UnpackedFloat.unpack .binary32 a.toBitVec := by
-  show (Float32.Model.ofBits a).unpack = _
-  rw [Float32.Model.ofBits, toModel_unpack_pack, UnpackedFloat.unpack_pack_unpack]
-
 /-- The unpacked model of `twoPow n`. -/
 theorem toModel_unpack_twoPow (n : Int) (h1 : -126 ≤ n) (h2 : n ≤ 127) :
     (twoPow n).toModel.unpack = .finite .positive (2 ^ 23) (n - 23) (by decide) := by
-  rw [twoPow, toModel_unpack_ofBits, unpack_twoPow_bits n h1 h2]
+  simp only [twoPow, show ¬ n > 127 by lia, show n ≥ -126 from h1, ↓reduceIte]
+  rw [toModel_unpack_ofBits, unpack_twoPow_bits n h1 h2]
 
 /-- `twoPow n` is `2 ^ n` for `-126 ≤ n ≤ 127`. -/
 theorem toReal_twoPow (n : Int) (h1 : -126 ≤ n) (h2 : n ≤ 127) :
@@ -505,12 +496,6 @@ theorem abs_toReal_ldexp_sub_le {x : Float32} {n : Int} (h : (ldexp x n).isFinit
   · simp only [h₃, ↓reduceIte] at h ⊢
     exact (abs_toReal_mul_twoPow_sub_le h (by lia) (by lia)).imp_right (le_trans · hη)
 
-/-- The exponent field of a float, read from its bits as `exponent?` does. -/
-theorem exponentField_eq (x : Float32) :
-    ((x.toBits >>> 23) &&& 0xFF).toNat =
-      (unpackExponent (spec := .binary32) x.toModel.toBits.toBitVec).toNat :=
-  toNat_exponentField _
-
 /-- A float whose exponent field is neither `0` nor all ones is `(2 ^ 23 + f) * 2 ^ (E - 150)`:
 it lies in `[2 ^ (E - 127), 2 ^ (E - 126))`. -/
 theorem abs_toReal_of_normal {x : Float32} (h₁ : ((x.toBits >>> 23) &&& 0xFF) ≠ 0xFF)
@@ -518,7 +503,9 @@ theorem abs_toReal_of_normal {x : Float32} (h₁ : ((x.toBits >>> 23) &&& 0xFF) 
     x.isFinite ∧
       (2 : ℝ) ^ (((x.toBits >>> 23) &&& 0xFF).toNat - 127 : Int) ≤ |x.toReal| ∧
       |x.toReal| < (2 : ℝ) ^ (((x.toBits >>> 23) &&& 0xFF).toNat - 127 + 1 : Int) := by
-  have hE := exponentField_eq x
+  have hE : ((x.toBits >>> 23) &&& 0xFF).toNat =
+      (unpackExponent (spec := .binary32) x.toModel.toBits.toBitVec).toNat :=
+    toNat_exponentField x.toBits
   have h₁' : unpackExponent (spec := .binary32) x.toModel.toBits.toBitVec ≠ -1#_ := by
     intro h; apply h₁; apply UInt32.toNat_inj.1; rw [hE, h]; rfl
   have h₀' : unpackExponent (spec := .binary32) x.toModel.toBits.toBitVec ≠ 0#_ := by
@@ -548,37 +535,11 @@ theorem abs_toReal_of_normal {x : Float32} (h₁ : ((x.toBits >>> 23) &&& 0xFF) 
     rw [show (23 + 1 : Int) = (24 : Nat) by norm_num, zpow_natCast]
     exact_mod_cast (show M + 2 ^ 23 < 2 ^ 24 by lia)
 
-/-- The exponent field is all ones exactly when the unpacked exponent bits are. -/
-theorem unpackExponent_eq_allOnes_iff (x : Float32) :
-    ((x.toBits >>> 23) &&& 0xFF) = 0xFF ↔
-      unpackExponent (spec := .binary32) x.toModel.toBits.toBitVec = -1#_ := by
-  rw [← UInt32.toNat_inj, exponentField_eq, ← BitVec.toNat_inj]; rfl
-
-/-- The exponent field is `0` exactly when the unpacked exponent bits are. -/
-theorem unpackExponent_eq_zero_iff (x : Float32) :
-    ((x.toBits >>> 23) &&& 0xFF) = 0 ↔
-      unpackExponent (spec := .binary32) x.toModel.toBits.toBitVec = 0#_ := by
-  rw [← UInt32.toNat_inj, exponentField_eq, ← BitVec.toNat_inj]; rfl
-
-/-- A float whose exponent field is all ones is infinite or `NaN`. -/
-theorem isFinite_iff_exponentField_ne (x : Float32) :
-    x.isFinite ↔ ((x.toBits >>> 23) &&& 0xFF) ≠ 0xFF := by
-  have hu : x.toModel.unpack = UnpackedFloat.unpack .binary32 x.toModel.toBits.toBitVec := rfl
-  change x.toModel.unpack.isFinite ↔ _
-  rw [hu, ne_eq, unpackExponent_eq_allOnes_iff]
-  by_cases h : unpackExponent (spec := .binary32) x.toModel.toBits.toBitVec = -1#_
-  · simp only [UnpackedFloat.unpack, h, ↓reduceIte]
-    split <;> simp [UnpackedFloat.isFinite]
-  · simp only [UnpackedFloat.unpack, h, ↓reduceIte, not_false_eq_true, iff_true]
-    split
-    · split <;> rfl
-    · rfl
-
 /-- A float whose exponent field is `0` is zero or subnormal: below `2 ^ (-126)`. -/
 theorem abs_toReal_lt_of_exponentField_eq_zero {x : Float32}
     (h : ((x.toBits >>> 23) &&& 0xFF) = 0) : |x.toReal| < 2 ^ (-126 : Int) := by
   have hu : x.toModel.unpack = UnpackedFloat.unpack .binary32 x.toModel.toBits.toBitVec := rfl
-  rw [unpackExponent_eq_zero_iff] at h
+  rw [exponentField_eq_zero_iff] at h
   have h₁ : ¬ ((0#8 : BitVec 8) = -1#8) := by decide
   rw [toReal_eq_toReal_unpack, hu]
   simp only [UnpackedFloat.unpack, h, h₁, ↓reduceIte]
@@ -596,70 +557,85 @@ theorem abs_toReal_lt_of_exponentField_eq_zero {x : Float32}
     calc (M : ℝ) * 2 ^ (-149 : Int) < 2 ^ (23 : Int) * 2 ^ (-149 : Int) := by gcongr
       _ = 2 ^ (-126 : Int) := by rw [← zpow_add₀ two_ne_zero]; norm_num
 
-/-- `exponent? x = some e` exactly when `x` is finite and non-zero, and then
-`2 ^ e ≤ |x| < 2 ^ (e + 1)`. -/
-theorem exponent?_eq_some {x : Float32} {e : Int} (h : x.exponent? = some e) :
+/-- The exponent field, as `Float32.exponent` reads it with `exponentMask`. -/
+theorem exponentMask_shiftRight (b : UInt32) :
+    (b &&& exponentMask) >>> 23 = (b >>> 23) &&& 0xFF := by
+  apply UInt32.toBitVec_inj.1
+  simp only [UInt32.toBitVec_and, UInt32.toBitVec_shiftRight, exponentMask]
+  bv_decide
+
+/-- The significand field of a bit pattern. -/
+theorem toNat_significandField (b : UInt32) :
+    (b &&& significandMask).toNat = (unpackMantissa (spec := .binary32) b.toBitVec).toNat := by
+  simp only [UInt32.toNat_and, unpackMantissa, BitVec.extractLsb'_toNat, significandMask,
+    Nat.shiftRight_zero]
+  exact Nat.and_two_pow_sub_one_eq_mod _ 23
+
+/-- A float whose exponent field is `0` is `M * 2 ^ (-149)`, where `M` is its significand
+field. -/
+theorem abs_toReal_of_exponentField_eq_zero {x : Float32}
+    (h : ((x.toBits >>> 23) &&& 0xFF) = 0) :
+    |x.toReal| = ((x.toBits &&& significandMask).toNat : ℝ) * 2 ^ (-149 : Int) := by
+  have hu : x.toModel.unpack = UnpackedFloat.unpack .binary32 x.toModel.toBits.toBitVec := rfl
+  have hM : (x.toBits &&& significandMask).toNat =
+      (unpackMantissa (spec := .binary32) x.toModel.toBits.toBitVec).toNat :=
+    toNat_significandField x.toBits
+  rw [exponentField_eq_zero_iff] at h
+  have h₁ : ¬ ((0#8 : BitVec 8) = -1#8) := by decide
+  rw [hM, toReal_eq_toReal_unpack, hu]
+  simp only [UnpackedFloat.unpack, h, h₁, ↓reduceIte]
+  split
+  · rename_i hm
+    simp [UnpackedFloat.toReal, hm]
+  · rw [toReal_finite, Sign.abs_applyReal, abs_of_nonneg (by positivity)]
+    have hb : ((0#Format.binary32.exponentBits).toNat : Int) -
+        (Format.binary32.exponentBias + Format.binary32.mantissaBitsWithoutImplicit) + 1 =
+        -149 := rfl
+    rw [hb]
+
+/-- If `exponent? x = some e`, then `x` is finite and `2 ^ e ≤ |x| < 2 ^ (e + 1)`. -/
+theorem abs_toReal_of_exponent?_eq_some {x : Float32} {e : Int} (h : x.exponent? = some e) :
     x.isFinite ∧ 2 ^ e ≤ |x.toReal| ∧ |x.toReal| < 2 ^ (e + 1) := by
   unfold exponent? at h
-  by_cases h₁ : ((x.toBits >>> 23) &&& 0xFF) = 0xFF
-  · simp [h₁] at h
-  have hx : x.isFinite := (isFinite_iff_exponentField_ne x).2 h₁
-  by_cases h₀ : ((x.toBits >>> 23) &&& 0xFF) = 0
-  · simp only [h₀, beq_self_eq_true, ↓reduceIte] at h
-    have h₁' : ((0 : UInt32) == 0xFF) = false := by decide
-    simp only [h₁', Bool.false_eq_true, ↓reduceIte] at h
-    by_cases hz : (x == 0) = true
-    · simp [hz] at h
-    simp only [hz, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
-    have hx0 : x.toReal ≠ 0 := fun h' => hz ((beq_zero_iff hx).2 h')
-    have hs := abs_toReal_lt_of_exponentField_eq_zero h₀
-    have hl := le_abs_toReal x hx0
-    have hp : (0 : ℝ) < 2 ^ (25 : Int) := by positivity
-    have hyf : (x * twoPow 25).isFinite := by
-      refine isFinite_mul_of_abs_le hx (isFinite_twoPow 25 (by norm_num) (by norm_num)) ?_
-      rw [toReal_twoPow 25 (by norm_num) (by norm_num), abs_mul, abs_of_pos hp]
-      calc |x.toReal| * 2 ^ (25 : Int) ≤ 2 ^ (-126 : Int) * 2 ^ (25 : Int) := by gcongr
-        _ = 2 ^ (-126 + 25 : Int) := by rw [zpow_add₀ two_ne_zero]
-        _ ≤ _ := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-    have hy := toReal_mul_twoPow hyf (by norm_num) (by norm_num) (.inl (by norm_num))
-    have hyl : 2 ^ (-126 : Int) ≤ |(x * twoPow 25).toReal| := by
-      rw [hy, abs_mul, abs_of_pos hp]
-      calc (2 : ℝ) ^ (-126 : Int) ≤ 2 ^ (-149 + 25 : Int) :=
-            zpow_le_zpow_right₀ (by norm_num) (by norm_num)
-        _ = 2 ^ (-149 : Int) * 2 ^ (25 : Int) := by rw [zpow_add₀ two_ne_zero]
-        _ ≤ _ := by gcongr
-    have hy₁ := (isFinite_iff_exponentField_ne _).1 hyf
-    have hy₀ : (((x * twoPow 25).toBits >>> 23) &&& 0xFF) ≠ 0 := fun h' =>
-      absurd (abs_toReal_lt_of_exponentField_eq_zero h') (not_lt.2 hyl)
-    obtain ⟨-, hlo, hhi⟩ := abs_toReal_of_normal hy₁ hy₀
+  split at h
+  · rename_i hx
+    simp only [Option.some.injEq] at h
     subst h
-    rw [hy, abs_mul, abs_of_pos hp] at hlo hhi
-    generalize (((x * twoPow 25).toBits >>> 23) &&& 0xFF).toNat = F at hlo hhi ⊢
-    have hsplit : ∀ k : Int, (2 : ℝ) ^ ((F : Int) - 127 + k) =
-        2 ^ ((F : Int) - 152 + k) * 2 ^ (25 : Int) := fun k => by
-      rw [← zpow_add₀ two_ne_zero]; congr 1; ring
-    refine ⟨hx, ?_, ?_⟩
-    · have := hsplit 0
-      simp only [add_zero] at this
-      rw [this] at hlo
-      exact le_of_mul_le_mul_right hlo hp
-    · rw [hsplit 1] at hhi
-      exact lt_of_mul_lt_mul_right hhi hp.le
-  · have := abs_toReal_of_normal h₁ h₀
-    simp [h₁, h₀] at h
-    subst h
-    exact this
+    simp only [Bool.and_eq_true] at hx
+    have hf := hx.1
+    have h₁ := (isFinite_iff_exponentField_ne x).1 hf
+    unfold exponent
+    simp only [exponentMask_shiftRight]
+    split
+    · rename_i h₀
+      have h₀' : ((x.toBits >>> 23) &&& 0xFF) = 0 := by simpa using h₀
+      have hv := abs_toReal_of_exponentField_eq_zero h₀'
+      generalize (x.toBits &&& significandMask).toNat = M at hv ⊢
+      have hM : M ≠ 0 := by
+        rintro rfl
+        rw [Nat.cast_zero, zero_mul, abs_eq_zero] at hv
+        have h2 := hx.2
+        simp [bne, (beq_zero_iff hf).2 hv] at h2
+      refine ⟨hf, ?_, ?_⟩
+      · rw [hv, zpow_sub₀ two_ne_zero, zpow_natCast, div_eq_mul_inv, ← zpow_neg]
+        refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+        exact_mod_cast Nat.log2_self_le hM
+      · rw [hv, show ((M.log2 : Int) - 149 + 1) = ((M.log2 + 1 : Nat) : Int) + (-149) by lia,
+          zpow_add₀ two_ne_zero, zpow_natCast]
+        refine mul_lt_mul_of_pos_right ?_ (by positivity)
+        exact_mod_cast Nat.lt_log2_self
+    · rename_i h₀
+      have h₀' : ((x.toBits >>> 23) &&& 0xFF) ≠ 0 := by simpa using h₀
+      exact abs_toReal_of_normal h₁ h₀'
+  · cases h
 
 /-- A finite non-zero float has an exponent. -/
 theorem exists_exponent?_eq_some {x : Float32} (hx : x.isFinite) (h0 : x.toReal ≠ 0) :
     ∃ e, x.exponent? = some e := by
-  have h₁ := (isFinite_iff_exponentField_ne x).1 hx
-  have hz : (x == 0) = false := by
+  have hz : (x != 0) = true := by
+    simp only [bne, Bool.not_eq_true']
     rw [Bool.eq_false_iff]; exact fun h' => h0 ((beq_zero_iff hx).1 h')
-  unfold exponent?
-  by_cases h₀ : ((x.toBits >>> 23) &&& 0xFF) = 0
-  · simp [h₀, hz]
-  · simp [h₁, h₀]
+  exact ⟨_, exponent?_eq_some (by simp [hx, hz])⟩
 
 /-- `exponent? x = none` exactly when `x` is infinite, `NaN` or zero. -/
 theorem exponent?_eq_none_iff {x : Float32} :
@@ -674,7 +650,7 @@ theorem exponent?_eq_none_iff {x : Float32} :
     cases he : x.exponent? with
     | none => rfl
     | some e =>
-      obtain ⟨hx, hl, -⟩ := exponent?_eq_some he
+      obtain ⟨hx, hl, -⟩ := abs_toReal_of_exponent?_eq_some he
       rcases h with h | h
       · exact absurd hx h
       · rw [h, abs_zero] at hl; exact absurd hl (not_le.2 (zpow_pos (by norm_num) _))
@@ -699,14 +675,14 @@ theorem toReal_two : (2 : Float32).toReal = 2 := by
   rw [show (2 : Float32) = twoPow 1 from rfl, toReal_twoPow 1 (by norm_num) (by norm_num)]
   norm_num
 
-/-- `hypotCore a b` is within `1.6 u` of `√(a ^ 2 + b ^ 2)` when `0 ≤ b ≤ a` and
+/-- `ComplexFloat32.hypotCore a b` is within `1.6 u` of `√(a ^ 2 + b ^ 2)` when `0 ≤ b ≤ a` and
 `2 ^ (-59) ≤ a ≤ 2 ^ 50`. -/
-theorem abs_hypotCore_sub_le {a b : Float32} (h : (hypotCore a b).isFinite) (hb : 0 ≤ b.toReal)
-    (hba : b.toReal ≤ a.toReal) (ha₁ : 2 ^ (-59 : Int) ≤ a.toReal)
+theorem abs_hypotCore_sub_le {a b : Float32} (h : (ComplexFloat32.hypotCore a b).isFinite)
+    (hb : 0 ≤ b.toReal) (hba : b.toReal ≤ a.toReal) (ha₁ : 2 ^ (-59 : Int) ≤ a.toReal)
     (ha₂ : a.toReal ≤ 2 ^ (50 : Int)) :
-    |(hypotCore a b).toReal - √(a.toReal * a.toReal + b.toReal * b.toReal)| ≤
+    |(ComplexFloat32.hypotCore a b).toReal - √(a.toReal * a.toReal + b.toReal * b.toReal)| ≤
       8 / 5 * (2 ^ (-24 : Int) * √(a.toReal * a.toReal + b.toReal * b.toReal)) := by
-  simp only [hypotCore] at h ⊢
+  simp only [ComplexFloat32.hypotCore] at h ⊢
   have hu : (0 : ℝ) ≤ 2 ^ (-24 : Int) := by positivity
   have hη : (0 : ℝ) ≤ 2 ^ (-150 : Int) := by positivity
   have hu1 : (2 : ℝ) ^ (-24 : Int) ≤ 1 / 1048576 := by
@@ -818,8 +794,8 @@ theorem sqrt_mul_self_add_mul_self_mul {a b t : ℝ} (ht : 0 ≤ t) :
 /-- `hypot` for `a > 2 ^ 50`: the operands are scaled down by `2 ^ 90`. -/
 theorem abs_hypot_down_sub_le {a b : Float32} (ha : a.isFinite) (hbf : b.isFinite)
     (hb : 0 ≤ b.toReal) (hba : b.toReal ≤ a.toReal) (ha5 : 2 ^ (50 : Int) < a.toReal)
-    (h : (hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90).isFinite) :
-    |(hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90).toReal -
+    (h : (ComplexFloat32.hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90).isFinite) :
+    |(ComplexFloat32.hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90).toReal -
         √(a.toReal * a.toReal + b.toReal * b.toReal)| ≤
       2 * (2 ^ (-24 : Int) * √(a.toReal * a.toReal + b.toReal * b.toReal)) +
         2 ^ (-149 : Int) := by
@@ -912,7 +888,7 @@ theorem abs_hypot_down_sub_le {a b : Float32} (ha : a.isFinite) (hbf : b.isFinit
   generalize √(a.toReal * a.toReal + b.toReal * b.toReal) = r at *
   generalize √(a.toReal * 2 ^ (-90 : Int) * (a.toReal * 2 ^ (-90 : Int)) +
     (b * twoPow (-90)).toReal * (b * twoPow (-90)).toReal) = r' at *
-  generalize (hypotCore (a * twoPow (-90)) (b * twoPow (-90))).toReal = c at *
+  generalize (ComplexFloat32.hypotCore (a * twoPow (-90)) (b * twoPow (-90))).toReal = c at *
   have e : c * 2 ^ (90 : Int) - r = (c - r * 2 ^ (-90 : Int)) * 2 ^ (90 : Int) := by
     rw [sub_mul, mul_assoc r, htT, mul_one]
   rw [e, abs_mul, abs_of_pos hT]
@@ -950,8 +926,8 @@ theorem abs_hypot_down_sub_le {a b : Float32} (ha : a.isFinite) (hbf : b.isFinit
 theorem abs_hypot_up_sub_le {a b : Float32} (ha : a.isFinite) (hbf : b.isFinite)
     (hb : 0 ≤ b.toReal) (hba : b.toReal ≤ a.toReal) (ha0 : a.toReal ≠ 0)
     (ha5 : a.toReal < 2 ^ (-50 : Int))
-    (h : (hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)).isFinite) :
-    |(hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)).toReal -
+    (h : (ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)).isFinite) :
+    |(ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)).toReal -
         √(a.toReal * a.toReal + b.toReal * b.toReal)| ≤
       2 * (2 ^ (-24 : Int) * √(a.toReal * a.toReal + b.toReal * b.toReal)) +
         2 ^ (-149 : Int) := by
@@ -995,16 +971,17 @@ theorem abs_hypot_up_sub_le {a b : Float32} (ha : a.isFinite) (hbf : b.isFinite)
     zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have hr0 : 0 ≤ √(a.toReal * a.toReal + b.toReal * b.toReal) := Real.sqrt_nonneg _
   -- the final scaling is exact or within `η`
-  have hres : |(hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)).toReal -
-      (hypotCore (a * twoPow 90) (b * twoPow 90)).toReal * 2 ^ (-90 : Int)| ≤
+  have hres : |(ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)).toReal -
+      (ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90)).toReal * 2 ^ (-90 : Int)| ≤
       2 ^ (-150 : Int) := by
     by_cases hex : 2 ^ (-126 : Int) ≤
-        |(hypotCore (a * twoPow 90) (b * twoPow 90)).toReal * 2 ^ (-90 : Int)|
+        |(ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90)).toReal * 2 ^ (-90 : Int)|
     · rw [toReal_mul_twoPow h (by norm_num) (by norm_num) (.inr hex), sub_self, abs_zero]
       exact hη
     · exact abs_toReal_mul_twoPow_sub_le_of_lt h (by norm_num) (by norm_num) (lt_of_not_ge hex)
-  generalize (hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)).toReal = z at *
-  generalize (hypotCore (a * twoPow 90) (b * twoPow 90)).toReal = c at *
+  generalize (ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90) *
+    twoPow (-90)).toReal = z at *
+  generalize (ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90)).toReal = c at *
   generalize √(a.toReal * a.toReal + b.toReal * b.toReal) = r at *
   have e : c * 2 ^ (-90 : Int) - r = (c - r * 2 ^ (90 : Int)) * 2 ^ (-90 : Int) := by
     rw [sub_mul, mul_assoc r, hTt, mul_one]
@@ -1029,16 +1006,16 @@ theorem abs_hypot_cases_sub_le {a b : Float32} (ha : a.isFinite) (hbf : b.isFini
     (hb : 0 ≤ b.toReal) (hba : b.toReal ≤ a.toReal)
     (h : (if a == 0 then 0
       else if a > twoPow 50 then
-        hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90
+        ComplexFloat32.hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90
       else if a < twoPow (-50) then
-        hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)
-      else hypotCore a b).isFinite) :
+        ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)
+      else ComplexFloat32.hypotCore a b).isFinite) :
     |(if a == 0 then 0
       else if a > twoPow 50 then
-        hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90
+        ComplexFloat32.hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90
       else if a < twoPow (-50) then
-        hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)
-      else hypotCore a b).toReal - √(a.toReal * a.toReal + b.toReal * b.toReal)| ≤
+        ComplexFloat32.hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)
+      else ComplexFloat32.hypotCore a b).toReal - √(a.toReal * a.toReal + b.toReal * b.toReal)| ≤
       2 * (2 ^ (-24 : Int) * √(a.toReal * a.toReal + b.toReal * b.toReal)) +
         2 ^ (-149 : Int) := by
   have hr0 : 0 ≤ √(a.toReal * a.toReal + b.toReal * b.toReal) := Real.sqrt_nonneg _
@@ -1084,13 +1061,13 @@ theorem abs_hypot_cases_sub_le {a b : Float32} (ha : a.isFinite) (hbf : b.isFini
 /-- `hypot x y` is within `2 u` (plus the underflow term `2 ^ (-149)`) of `√(x ^ 2 + y ^ 2)`,
 whenever the result is finite. -/
 theorem abs_hypot_sub_le {x y : Float32} (hx : x.isFinite) (hy : y.isFinite)
-    (h : (hypot x y).isFinite) :
-    |(hypot x y).toReal - √(x.toReal * x.toReal + y.toReal * y.toReal)| ≤
+    (h : (ComplexFloat32.hypot x y).isFinite) :
+    |(ComplexFloat32.hypot x y).toReal - √(x.toReal * x.toReal + y.toReal * y.toReal)| ≤
       2 * (2 ^ (-24 : Int) * √(x.toReal * x.toReal + y.toReal * y.toReal)) +
         2 ^ (-149 : Int) := by
   have hx' := (isFinite_iff x).1 hx
   have hy' := (isFinite_iff y).1 hy
-  simp only [hypot, hx'.1, hx'.2, hy'.1, hy'.2, Bool.or_false, Bool.false_eq_true,
+  simp only [ComplexFloat32.hypot, hx'.1, hx'.2, hy'.1, hy'.2, Bool.or_false, Bool.false_eq_true,
     ↓reduceIte] at h ⊢
   have fx : x.abs.isFinite := by rw [isFinite_abs]; exact hx
   have fy : y.abs.isFinite := by rw [isFinite_abs]; exact hy

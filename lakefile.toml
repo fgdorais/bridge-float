@@ -4,11 +4,6 @@ defaultTargets = ["BridgeFloat"]
 # Linters that are off by default.
 leanOptions = { linter.missingDocs = true }
 
-[[require]]
-name = "mathlib"
-git = "https://github.com/leanprover-community/mathlib4"
-rev = "master"
-
 [[lean_lib]]
 name = "BridgeFloat"
 
@@ -16,3 +11,8 @@ name = "BridgeFloat"
 name = "batteries-complex-float"
 git = "https://github.com/fgdorais/batteries-complex-float"
 rev = "main"
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "master"

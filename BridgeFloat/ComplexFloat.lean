@@ -304,7 +304,7 @@ theorem abs_divScaled_sub_le {n d : Float} {s : Int} (h : (divScaled n d s).isFi
   have hη : (0 : ℝ) ≤ 2 ^ (-1074 : Int) := by positivity
   have hX := abs_nonneg (n.toReal / d.toReal * 2 ^ s)
   obtain ⟨ed, hed⟩ := Float.exists_exponent?_eq_some hd hd0
-  obtain ⟨-, hdl, hdh⟩ := Float.exponent?_eq_some hed
+  obtain ⟨-, hdl, hdh⟩ := Float.abs_toReal_of_exponent?_eq_some hed
   cases hen : n.exponent? with
   | none =>
     simp only [divScaled, hen, hed] at h ⊢
@@ -317,7 +317,7 @@ theorem abs_divScaled_sub_le {n d : Float} {s : Int} (h : (divScaled n d s).isFi
       simp only [hq0, zero_mul, sub_zero, abs_zero, mul_zero] at h' <;> linarith
   | some en =>
     simp only [divScaled, hen, hed] at h ⊢
-    obtain ⟨hn, hnl, hnh⟩ := Float.exponent?_eq_some hen
+    obtain ⟨hn, hnl, hnh⟩ := Float.abs_toReal_of_exponent?_eq_some hen
     -- the operands scaled to `[1, 2)`
     have hscale : ∀ {x : Float} {e : Int}, 2 ^ e ≤ |x.toReal| → |x.toReal| < 2 ^ (e + 1) →
         1 ≤ |x.toReal * 2 ^ (-e)| ∧ |x.toReal * 2 ^ (-e)| < 2 := fun {x e} hl hh => by
@@ -418,7 +418,7 @@ theorem scale_spec {u v : Float} (hu : u.isFinite) (hv : v.isFinite) :
     simp only [T, he, hu0, hv0, zero_mul, sub_zero, abs_zero, true_and]
     exact ⟨hu, hv, hη, hη, by positivity, by positivity, .inl trivial⟩
   | some k =>
-    obtain ⟨-, hkl, hkh⟩ := Float.exponent?_eq_some he
+    obtain ⟨-, hkl, hkh⟩ := Float.abs_toReal_of_exponent?_eq_some he
     rw [hm, abs_of_nonneg (le_max_of_le_left (abs_nonneg _))] at hkl hkh
     simp only [T, he, neg_sub]
     have hp : (0 : ℝ) < 2 ^ (509 - k) := zpow_pos (by norm_num) _
@@ -468,7 +468,7 @@ theorem isFinite_of_isFinite_divScaled {n d : Float} {s : Int} (h : (divScaled n
   | none =>
     simp only [divScaled, hen] at h
     exact (Float.abs_toReal_div_sub_le n d (Float.isFinite_of_isFinite_ldexp h) hd).1
-  | some en => exact (Float.exponent?_eq_some hen).1
+  | some en => exact (Float.abs_toReal_of_exponent?_eq_some hen).1
 
 /-- The denominator `c * c + d * d` of division has relative error at most `2 u + u ^ 2`, up to
 `2 (1 + u) η`. -/
@@ -1090,7 +1090,7 @@ theorem abs_div_sub_le (z w : ComplexFloat) (hz : z.isFinite) (hw : w.isFinite)
     rw [add_comm |z.im.toReal|] at hm
     exact hm
 
-/-- The absolute value `z.abs` (computed by `Float.hypot`) is within `2 u` of `|z|`, up to the
+/-- The absolute value `z.abs` (computed by `hypot`) is within `2 u` of `|z|`, up to the
 underflow term `2 ^ (-1074)`, whenever it is finite. Here `u = 2 ^ (-53)`. -/
 theorem abs_toReal_abs_sub_le (z : ComplexFloat) (hz : z.isFinite) (h : z.abs.isFinite) :
     |z.abs.toReal - √(Complex.normSq z.toComplex)| ≤

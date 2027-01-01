@@ -394,10 +394,6 @@ theorem representable_mul_sub_mul (spec : Format) (a b : UnpackedFloat) (ha : Ca
 theorem toReal_neg (a : UnpackedFloat) : a.neg.toReal = -a.toReal := by
   cases a <;> simp [neg, toReal, Sign.applyReal_neg]
 
-/-- Negation keeps finiteness. -/
-theorem isFinite_neg (a : UnpackedFloat) : a.neg.isFinite = a.isFinite := by
-  cases a <;> rfl
-
 /-- The absolute value of the value. -/
 theorem toReal_abs (a : UnpackedFloat) : a.abs.toReal = |a.toReal| := by
   cases a with
@@ -405,9 +401,5 @@ theorem toReal_abs (a : UnpackedFloat) : a.abs.toReal = |a.toReal| := by
     simp only [abs, toReal, Sign.abs_applyReal]
     rw [abs_of_nonneg (by positivity)]; rfl
   | _ => simp [abs, toReal]
-
-/-- The absolute value keeps finiteness. -/
-theorem isFinite_abs (a : UnpackedFloat) : a.abs.isFinite = a.isFinite := by
-  cases a <;> rfl
 
 end Float.Model.UnpackedFloat

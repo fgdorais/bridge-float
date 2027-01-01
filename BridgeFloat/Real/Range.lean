@@ -77,29 +77,6 @@ theorem le_abs_toReal_of_canonical {spec : Format} {a : UnpackedFloat} (ha : Can
       _ ≤ _ := by gcongr; exact_mod_cast hm
   | _ => simp [toReal] at h
 
-/-- Rounding always gives a finite float (unpacked floats do not overflow). -/
-theorem isFinite_roundWithAccuracy (spec : Format) (s : Sign) (m : Nat) (e : Int)
-    (acc : Accuracy) : (roundWithAccuracy spec s m e acc).isFinite := by
-  simp only [roundWithAccuracy]
-  split <;> rfl
-
-/-- The unpacked product of finite floats is finite. -/
-theorem isFinite_mul {spec : Format} {a b : UnpackedFloat} (ha : a.isFinite) (hb : b.isFinite) :
-    (mul spec a b).isFinite := by
-  cases a <;> cases b <;> first | exact isFinite_roundWithAccuracy .. | simp_all [isFinite, mul]
-
-/-- Normalizing always gives a finite float. -/
-theorem isFinite_normalize (spec : Format) (m e : Int) (z : Sign) :
-    (normalize spec m e z).isFinite := by
-  unfold normalize round
-  split <;> first | exact isFinite_roundWithAccuracy .. | rfl
-
-/-- The unpacked sum of finite floats is finite. -/
-theorem isFinite_add {spec : Format} {a b : UnpackedFloat} (ha : a.isFinite) (hb : b.isFinite) :
-    (add spec a b).isFinite := by
-  cases a <;> cases b <;>
-    first | exact isFinite_normalize .. | (simp only [add]; split <;> rfl) | simp_all [isFinite, add]
-
 /-- The difference of finite floats is finite before packing (packing may still overflow). -/
 theorem isFinite_sub {spec : Format} {a b : UnpackedFloat} (ha : a.isFinite) (hb : b.isFinite) :
     (sub spec a b).isFinite := by
