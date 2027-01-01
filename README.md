@@ -49,16 +49,16 @@ models. This library proves, from the models themselves:
   `((1 + u) ^ (n + 3) - 1) (|b| + |α| ∑ |aᵢ xᵢ|) + (1 + u) η + (1 + u) ^ (n + 2) |α| n η` of
   `b + α ∑ aᵢ xᵢ`;
 - one element of complex `gemv`, with the textbook product `ComplexFloat.mulTextbook` (what the
-  reference BLAS computes when the result is finite) and `‖z‖ = |z.re| + |z.im|`: each part is
-  within `((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖ ∑ ‖xᵢ‖ ‖aᵢ‖) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖ +
+  reference BLAS computes when the result is finite) and `‖z‖₁ = |z.re| + |z.im|`: each part is
+  within `((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖₁ ∑ ‖xᵢ‖₁ ‖aᵢ‖₁) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖₁ +
   2 (1 + u) ^ (n + 1) n η` of the exact part without transpose, and within
-  `((1 + u) ^ (n + 5) - 1) (|b| + ‖α‖ ∑ ‖aᵢ‖ ‖xᵢ‖) + 2 (1 + u) ^ (n + 4) ‖α‖ n η + 2 (1 + u) ^ 2 η`
-  with transpose (or conjugate transpose, with conjugated `aᵢ`);
+  `((1 + u) ^ (n + 5) - 1) (|b| + ‖α‖₁ ∑ ‖aᵢ‖₁ ‖xᵢ‖₁) + 2 (1 + u) ^ (n + 4) ‖α‖₁ n η +
+  2 (1 + u) ^ 2 η` with transpose (or conjugate transpose, with conjugated `aᵢ`);
 - one element of `gemm`: the forms without transpose of `A` are the `gemv` column sweep above. With
   `A` transposed, `α * D + β * c`, where `D = (0 + a₁ * b₁) + ⋯`, is within
   `((1 + u) ^ (n + 3) - 1) (|α| ∑ |aᵢ bᵢ| + |β c|) + (1 + u) ^ (n + 2) |α| n η + 2 (1 + u) η` of
   `α ∑ aᵢ bᵢ + β c` (`α * D` alone has `n + 2`, `n + 1` and `η`); for complex numbers each part is
-  within `((1 + u) ^ (n + 5) - 1) (‖α‖ ∑ ‖aᵢ‖ ‖bᵢ‖ + ‖β‖ ‖c‖) + 2 (1 + u) ^ (n + 4) ‖α‖ n η +
+  within `((1 + u) ^ (n + 5) - 1) (‖α‖₁ ∑ ‖aᵢ‖₁ ‖bᵢ‖₁ + ‖β‖₁ ‖c‖₁) + 2 (1 + u) ^ (n + 4) ‖α‖₁ n η +
   4 (1 + u) ^ 2 η` (`α D` alone has `n + 4`, `n + 3` and `2 (1 + u) η`);
 - one element of real `trsv`, `y = ((b - x₁ * y₁) - x₂ * y₂ - ⋯) / a`, as a row residual (backward
   error): `|b - ∑ xᵢ yᵢ - a y| ≤ ((1 + u) ^ (n + 2) - 1) (|b| + ∑ |xᵢ yᵢ|) +
@@ -66,11 +66,11 @@ models. This library proves, from the models themselves:
   value is within `((1 + u) ^ (n + 1) - 1) (|b| + ∑ |xᵢ yᵢ|) + (1 + u) ^ n n η` of
   `b - ∑ xᵢ yᵢ`. The terms are a list, so this covers both triangles, with or without transpose;
 - one element of complex `trsv`, with the textbook product: with a unit diagonal each part is within
-  `((1 + u) ^ (n + 2) - 1) (|b| + ∑ ‖xᵢ‖ ‖yᵢ‖) + 2 (1 + u) ^ (n + 1) n η` of the exact part of
-  `b - ∑ xᵢ yᵢ`; otherwise, given a bound `‖a y - z‖ ≤ ε ‖z‖ + δ` for the division, the row
+  `((1 + u) ^ (n + 2) - 1) (|b| + ∑ ‖xᵢ‖₁ ‖yᵢ‖₁) + 2 (1 + u) ^ (n + 1) n η` of the exact part of
+  `b - ∑ xᵢ yᵢ`; otherwise, given a bound `‖a y - z‖₁ ≤ ε ‖z‖₁ + δ` for the division, the row
   residual is
-  `‖b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`
-  with `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`;
+  `‖b - ∑ xᵢ yᵢ - a y‖₁ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`
+  with `C = ‖b‖₁ + ∑ ‖xᵢ‖₁ ‖yᵢ‖₁`;
 - one element of real `trsm`, which solves `op(A) X = α B` or `X op(A) = α B` as `trsv` does,
   with `α` applied first (`fl(α b) - ∑ xᵢ yᵢ`, then `/ a`) or, for `X Aᵀ = α B`, last
   (`fl(α ((b - ∑ xᵢ yᵢ) / a))`): with `α` first, the row residual is
@@ -79,18 +79,18 @@ models. This library proves, from the models themselves:
   `|α (b - ∑ xᵢ yᵢ) - a y| ≤ |α| ((1 + u) ^ (n + 3) - 1) (|b| + ∑ |xᵢ yᵢ|) +
   |α| (1 + u) ^ (n + 2) n η + ((1 + u) |α| + 1) |a| η`; unit diagonals have similar bounds;
 - one element of complex `trsm`, in the same two forms, with the textbook product: with `α` first,
-  `‖α b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 4) - 1) K + 4 (1 + u) ^ (n + 3) (n + 2) η) +
-  ε ((1 + u) ^ 2 K + 4 (1 + u) η) + δ` with `K = ‖α‖ ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`, given the backward error
-  `ε`, `δ` of the division as for complex `trsv`; with `α` last, `‖α (b - ∑ xᵢ yᵢ) - a y‖` is at
-  most `‖α‖ ((2 (1 + u) ^ 2 - 1) R + 2 ((1 + u) ^ 2 - 1) C) + 4 (1 + u) ‖a‖ η`, where `R` is the
-  bound of complex `trsv`; unit diagonals have similar bounds, and gfortran's division (below)
+  `‖α b - ∑ xᵢ yᵢ - a y‖₁ ≤ (1 + ε) (2 ((1 + u) ^ (n + 4) - 1) K + 4 (1 + u) ^ (n + 3) (n + 2) η) +
+  ε ((1 + u) ^ 2 K + 4 (1 + u) η) + δ` with `K = ‖α‖₁ ‖b‖₁ + ∑ ‖xᵢ‖₁ ‖yᵢ‖₁`, given the backward
+  error `ε`, `δ` of the division as for complex `trsv`; with `α` last, `‖α (b - ∑ xᵢ yᵢ) - a y‖₁` is
+  at most `‖α‖₁ ((2 (1 + u) ^ 2 - 1) R + 2 ((1 + u) ^ 2 - 1) C) + 4 (1 + u) ‖a‖₁ η`, where `R` is
+  the bound of complex `trsv`; unit diagonals have similar bounds, and gfortran's division (below)
   gives `ε` and `δ`;
 - gfortran's complex division, which the reference BLAS uses: in `Float`, libgcc's `__divdc3`
   (Smith's algorithm with scaling), as `ComplexFloat.divGfortran`: if `w` is finite and
   non-zero with parts at most `2 ^ 969` in absolute value and `q = z / w` is finite, then
-  `‖w q - z‖ ≤ 2 ^ (-45) ‖z‖ + 2 ^ (-1068) (1 + ‖w‖)`; in `Float32`, libgcc's `__divsc3` (the
+  `‖w q - z‖₁ ≤ 2 ^ (-45) ‖z‖₁ + 2 ^ (-1068) (1 + ‖w‖₁)`; in `Float32`, libgcc's `__divsc3` (the
   textbook quotient computed in `Float`), as `ComplexFloat32.divGfortran`: if `w` is finite and
-  non-zero and `q` is finite, then `‖w q - z‖ ≤ 2 ^ (-22) ‖z‖ + 2 ^ (-148) ‖w‖`. Plugged into the
+  non-zero and `q` is finite, then `‖w q - z‖₁ ≤ 2 ^ (-22) ‖z‖₁ + 2 ^ (-148) ‖w‖₁`. Plugged into the
   bounds above, these give the row residuals of complex `trsv` and `trsm` with a non-unit
   diagonal.
 - conversions between `Float32` and `Float` (`Float32.toFloat'` exact, `Float.toFloat32'` with

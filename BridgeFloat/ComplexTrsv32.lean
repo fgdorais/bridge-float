@@ -19,12 +19,12 @@ Error bounds for one element of complex `trsv`, as the reference BLAS computes i
 the reference BLAS computes when the result is finite), the subtractions from the left, and no
 division when the diagonal is unit. The products are given as a list of pairs, so the same lemmas
 cover both triangles, with or without (conjugate) transpose. With `u = 2 ^ (-24)`,
-`η = 2 ^ (-150)`, `‖z‖ = |z.re| + |z.im|` and `n` terms:
+`η = 2 ^ (-150)`, `‖z‖₁ = |z.re| + |z.im|` and `n` terms:
 
 * unit diagonal: each part of `b - x₁ y₁ - ⋯` is within
-  `((1 + u) ^ (n + 2) - 1) (|b| + ∑ ‖xⱼ‖ ‖yⱼ‖) + 2 (1 + u) ^ (n + 1) n η` of the exact part;
-* otherwise the row residual `‖b - ∑ xⱼ yⱼ - a y‖` is bounded in terms of the backward error
-  `‖a y - z‖ ≤ ε ‖z‖ + δ` of the division `y = z / a`, which is a hypothesis: the reference BLAS
+  `((1 + u) ^ (n + 2) - 1) (|b| + ∑ ‖xⱼ‖₁ ‖yⱼ‖₁) + 2 (1 + u) ^ (n + 1) n η` of the exact part;
+* otherwise the row residual `‖b - ∑ xⱼ yⱼ - a y‖₁` is bounded in terms of the backward error
+  `‖a y - z‖₁ ≤ ε ‖z‖₁ + δ` of the division `y = z / a`, which is a hypothesis: the reference BLAS
   divides as gfortran does, and that division is not modelled here.
 -/
 
@@ -106,9 +106,9 @@ theorem im_foldl_sub (s : ComplexFloat32) (zs : List ComplexFloat32) :
 
 /-- One element of complex `trsv` with a unit diagonal: if
 `ps.foldl (fun t p => t - mulTextbook p.1 p.2) s` is finite, each part is within
-`((1 + u) ^ (n + 2) - 1) (|s| + ∑ ‖xᵢ‖ ‖yᵢ‖) + 2 (1 + u) ^ (n + 1) n η` of the same part of
+`((1 + u) ^ (n + 2) - 1) (|s| + ∑ ‖xᵢ‖₁ ‖yᵢ‖₁) + 2 (1 + u) ^ (n + 1) n η` of the same part of
 `s - ∑ xᵢ yᵢ`, where `pᵢ = (xᵢ, yᵢ)`, `|s|` is the absolute value of that part of `s`,
-`‖z‖ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and `η = 2 ^ (-150)`. -/
+`‖z‖₁ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and `η = 2 ^ (-150)`. -/
 theorem abs_foldl_sub_mulTextbook_sub_le (s : ComplexFloat32)
     (ps : List (ComplexFloat32 × ComplexFloat32))
     (h : (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t - mulTextbook p.1 p.2)
@@ -117,15 +117,15 @@ theorem abs_foldl_sub_mulTextbook_sub_le (s : ComplexFloat32)
       s).toComplex.re -
         (s.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
           p.1.toComplex * p.2.toComplex).sum).re| ≤
-      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) * (|s.re.toReal| + (ps.map fun p =>
-          (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) * (|s.re.toReal| +
+        (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int) ∧
     |(ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t - mulTextbook p.1 p.2)
       s).toComplex.im -
         (s.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
           p.1.toComplex * p.2.toComplex).sum).im| ≤
-      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) * (|s.im.toReal| + (ps.map fun p =>
-          (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) * (|s.im.toReal| +
+        (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int) := by
   have hre : ∀ l : List ℂ, l.sum.re = (l.map Complex.re).sum := fun l => by
     induction l with
@@ -150,9 +150,7 @@ theorem abs_foldl_sub_mulTextbook_sub_le (s : ComplexFloat32)
       (Float32.isFinite_of_isFinite_foldl_sub hf.2).2 _ m₂⟩
   have hu : (0 : ℝ) ≤ 2 ^ (-24 : Int) := by positivity
   have hv : (0 : ℝ) ≤ (1 + 2 ^ (-24 : Int)) ^ 2 - 1 := by nlinarith
-  have hW : ∀ p ∈ ps, |(p.1.toComplex * p.2.toComplex).re| +
-      |(p.1.toComplex * p.2.toComplex).im| ≤
-      (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|) := fun p _ => by
+  have hW : ∀ p ∈ ps, ‖p.1.toComplex * p.2.toComplex‖₁ ≤ ‖p.1‖₁ * ‖p.2‖₁ := fun p _ => by
     have := abs_re_add_abs_im_mul_le p.1.toComplex p.2.toComplex
     simpa only [toComplex_re, toComplex_im] using this
   have hP : ∀ {a b c d : ℝ}, |a * b| + |c * d| ≤ (|a| + |c|) * (|b| + |d|) := fun {a b c d} => by
@@ -161,7 +159,7 @@ theorem abs_foldl_sub_mulTextbook_sub_le (s : ComplexFloat32)
     simp only [abs_mul]; nlinarith [abs_nonneg a, abs_nonneg b, abs_nonneg c, abs_nonneg d]
   have kr := Float32.abs_toReal_foldl_sub_map_sub_le s.re ps
     (fun p => (mulTextbook p.1 p.2).re) (fun p => (p.1.toComplex * p.2.toComplex).re)
-    (fun p => (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|))
+    (fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁)
     (fun p => 0) (k₂ := 0) (k₃ := 2 * (1 + 2 ^ (-24 : Int)) * 2 ^ (-150 : Int)) hv hf.1
     (fun p hp => by have := hW p hp; have := abs_nonneg (p.1.toComplex * p.2.toComplex).im
                     linarith)
@@ -172,7 +170,7 @@ theorem abs_foldl_sub_mulTextbook_sub_le (s : ComplexFloat32)
       linarith)
   have ki := Float32.abs_toReal_foldl_sub_map_sub_le s.im ps
     (fun p => (mulTextbook p.1 p.2).im) (fun p => (p.1.toComplex * p.2.toComplex).im)
-    (fun p => (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|))
+    (fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁)
     (fun p => 0) (k₂ := 0) (k₃ := 2 * (1 + 2 ^ (-24 : Int)) * 2 ^ (-150 : Int)) hv hf.2
     (fun p hp => by have := hW p hp; have := abs_nonneg (p.1.toComplex * p.2.toComplex).re
                     linarith)
@@ -191,40 +189,29 @@ theorem abs_foldl_sub_mulTextbook_sub_le (s : ComplexFloat32)
 
 /-- One element of complex `trsv` with a non-unit diagonal, as a row residual: let
 `z = ps.foldl (fun t p => t - mulTextbook p.1 p.2) b` be finite, and let `y` be a computed quotient
-`z / a` with backward error `‖a y - z‖ ≤ ε ‖z‖ + δ`. Then
-`‖b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`,
-where `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`, `pᵢ = (xᵢ, yᵢ)`, `‖z‖ = |z.re| + |z.im|`, `n` is the number of
+`z / a` with backward error `‖a y - z‖₁ ≤ ε ‖z‖₁ + δ`. Then
+`‖b - ∑ xᵢ yᵢ - a y‖₁ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`,
+where `C = ‖b‖₁ + ∑ ‖xᵢ‖₁ ‖yᵢ‖₁`, `pᵢ = (xᵢ, yᵢ)`, `‖z‖₁ = |z.re| + |z.im|`, `n` is the number of
 terms, `u = 2 ^ (-24)` and `η = 2 ^ (-150)`. -/
 theorem abs_trsv_residual_le (b a y : ComplexFloat32) (ps : List (ComplexFloat32 × ComplexFloat32))
     {ε δ : ℝ} (hε : 0 ≤ ε)
     (h : (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t - mulTextbook p.1 p.2)
       b).isFinite)
-    (hy : |(a.toComplex * y.toComplex - (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-        t - mulTextbook p.1 p.2) b).toComplex).re| +
-      |(a.toComplex * y.toComplex - (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-        t - mulTextbook p.1 p.2) b).toComplex).im| ≤
-      ε * (|(ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-          t - mulTextbook p.1 p.2) b).toComplex.re| +
-        |(ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-          t - mulTextbook p.1 p.2) b).toComplex.im|) + δ) :
-    |(b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum - a.toComplex * y.toComplex).re| +
-      |(b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum - a.toComplex * y.toComplex).im| ≤
+    (hy : ‖a.toComplex * y.toComplex - (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
+        t - mulTextbook p.1 p.2) b).toComplex‖₁ ≤
+      ε * ‖(ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
+          t - mulTextbook p.1 p.2) b).toComplex‖₁ + δ) :
+    ‖b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+        p.1.toComplex * p.2.toComplex).sum - a.toComplex * y.toComplex‖₁ ≤
       (1 + ε) * (2 * ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) *
-          (|b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+          (‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
           4 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int)) +
-        ε * (|b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+        ε * (‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
         δ := by
   obtain ⟨kr, ki⟩ := abs_foldl_sub_mulTextbook_sub_le b ps h
-  have hX : |(b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum).re| +
-      |(b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum).im| ≤
-      |b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-        (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum := by
+  have hX : ‖b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+        p.1.toComplex * p.2.toComplex).sum‖₁ ≤
+      ‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum := by
     clear h hy kr ki
     induction ps generalizing b with
     | nil => simp [toComplex_re, toComplex_im]
@@ -245,8 +232,7 @@ theorem abs_trsv_residual_le (b a y : ComplexFloat32) (ps : List (ComplexFloat32
       rw [abs_neg, show br - L.re + -mr = br - (mr + L.re) by ring] at k₁
       rw [abs_neg, show bi - L.im + -mi = bi - (mi + L.im) by ring] at k₂
       linarith
-  have hS : 0 ≤ (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-      (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum :=
+  have hS : 0 ≤ (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum :=
     List.sum_nonneg fun _ hx => by
       obtain ⟨p, -, rfl⟩ := List.mem_map.1 hx; positivity
   have hγ : (0 : ℝ) ≤ (1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1 := by
@@ -259,8 +245,7 @@ theorem abs_trsv_residual_le (b a y : ComplexFloat32) (ps : List (ComplexFloat32
     t - mulTextbook p.1 p.2) b).toComplex = z at *
   generalize (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
     p.1.toComplex * p.2.toComplex).sum = P at *
-  generalize (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-    (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum = S at *
+  generalize (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum = S at *
   generalize (1 + (2 : ℝ) ^ (-24 : Int)) ^ (ps.length + 2) - 1 = γ at *
   rw [show 4 * (1 + (2 : ℝ) ^ (-24 : Int)) ^ (ps.length + 1) * ps.length *
     (2 : ℝ) ^ (-150 : Int) = 2 * (2 * (1 + (2 : ℝ) ^ (-24 : Int)) ^ (ps.length + 1) *
@@ -272,14 +257,14 @@ theorem abs_trsv_residual_le (b a y : ComplexFloat32) (ps : List (ComplexFloat32
   generalize b.im.toReal = bi at *
   generalize (a.toComplex * y.toComplex).re = wr at *
   generalize (a.toComplex * y.toComplex).im = wi at *
-  -- `‖b - P - z‖ ≤ 2 γ C + 2 E` and `‖z‖ ≤ C + (2 γ C + 2 E)`
+  -- `‖b - P - z‖₁ ≤ 2 γ C + 2 E` and `‖z‖₁ ≤ C + (2 γ C + 2 E)`
   have hC : 0 ≤ |br| + |bi| + S := by positivity
   have hD : |br - P.re - z.re| + |bi - P.im - z.im| ≤ 2 * γ * (|br| + |bi| + S) + 2 * E := by
     rw [abs_sub_comm (br - P.re), abs_sub_comm (bi - P.im)]
     have : γ * (|br| + S) + γ * (|bi| + S) ≤ 2 * γ * (|br| + |bi| + S) := by
       have := abs_nonneg br; have := abs_nonneg bi; nlinarith
     linarith
-  have hz : |z.re| + |z.im| ≤ |br| + |bi| + S + (2 * γ * (|br| + |bi| + S) + 2 * E) := by
+  have hz : ‖z‖₁ ≤ |br| + |bi| + S + (2 * γ * (|br| + |bi| + S) + 2 * E) := by
     have := abs_sub_abs_le_abs_sub z.re (br - P.re)
     have := abs_sub_abs_le_abs_sub z.im (bi - P.im)
     rw [abs_sub_comm z.re, abs_sub_comm z.im] at *

@@ -9,6 +9,7 @@ public import BridgeFloat.Scalar32
 public import BridgeFloat.Real.TwoProd
 public import BridgeFloat.Real.Quotient
 public import BatteriesComplexFloat.ComplexFloat32.Basic
+public import BridgeFloat.Real.ComplexNorm
 public import Mathlib.Basic.Complex.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
@@ -38,6 +39,10 @@ open BridgeFloat Float.Model.UnpackedFloat
 
 /-- The complex value of a `ComplexFloat32`: the values of its parts. -/
 noncomputable def toComplex (z : ComplexFloat32) : ℂ := ⟨z.re.toReal, z.im.toReal⟩
+
+/-- The norm `|z.re| + |z.im|` of a `ComplexFloat32`, in real numbers: `‖z.toComplex‖₁`. -/
+scoped[BridgeFloat] notation (name := norm1ComplexFloat32) "‖" z "‖₁" =>
+  |Float32.toReal (ComplexFloat32.re z)| + |Float32.toReal (ComplexFloat32.im z)|
 
 @[simp] theorem toComplex_re (z : ComplexFloat32) : z.toComplex.re = z.re.toReal := by
   simp [toComplex]
@@ -979,14 +984,14 @@ theorem abs_div_sub_le (z w : ComplexFloat32) (hz : z.isFinite) (hw : w.isFinite
       7 * 2 ^ (-24 : Int) * |(z.toComplex / w.toComplex).re| +
         2 * (2 ^ (-24 : Int)) ^ 2 * (1 + 2 ^ (-24 : Int)) * |z.im.toReal * w.im.toReal| /
           (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) +
-        2 ^ (-200 : Int) * (|z.re.toReal| + |z.im.toReal|) /
-          (|w.re.toReal| + |w.im.toReal|) + 2 ^ (-149 : Int) ∧
+        2 ^ (-200 : Int) * ‖z‖₁ /
+          ‖w‖₁ + 2 ^ (-149 : Int) ∧
     |(z / w).toComplex.im - (z.toComplex / w.toComplex).im| ≤
       7 * 2 ^ (-24 : Int) * |(z.toComplex / w.toComplex).im| +
         2 * (2 ^ (-24 : Int)) ^ 2 * (1 + 2 ^ (-24 : Int)) * |z.re.toReal * w.im.toReal| /
           (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) +
-        2 ^ (-200 : Int) * (|z.re.toReal| + |z.im.toReal|) /
-          (|w.re.toReal| + |w.im.toReal|) + 2 ^ (-149 : Int) := by
+        2 ^ (-200 : Int) * ‖z‖₁ /
+          ‖w‖₁ + 2 ^ (-149 : Int) := by
   obtain ⟨hzr, hzi⟩ := (isFinite_iff z).1 hz
   obtain ⟨hwr, hwi⟩ := (isFinite_iff w).1 hw
   have hQ : Complex.normSq w.toComplex = w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal := by
@@ -1017,8 +1022,8 @@ theorem abs_div_sub_le (z w : ComplexFloat32) (hz : z.isFinite) (hw : w.isFinite
       (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) := div_nonneg (by positivity) hQ0
   have hK₂ : 0 ≤ 2 * (2 ^ (-24 : Int)) ^ 2 * (1 + 2 ^ (-24 : Int)) * |z.re.toReal * w.im.toReal| /
       (w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal) := div_nonneg (by positivity) hQ0
-  have hL : 0 ≤ 2 ^ (-200 : Int) * (|z.re.toReal| + |z.im.toReal|) /
-      (|w.re.toReal| + |w.im.toReal|) := by positivity
+  have hL : 0 ≤ 2 ^ (-200 : Int) * ‖z‖₁ /
+      ‖w‖₁ := by positivity
   have hε : (0 : ℝ) ≤ 2 ^ (-149 : Int) := by positivity
   have hX0 : ∀ X : ℝ, 0 ≤ 7 * 2 ^ (-24 : Int) * |X| := fun X => by positivity
   by_cases c₁ : (w.im == 0 && w.re != 0) = true

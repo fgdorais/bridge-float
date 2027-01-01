@@ -19,8 +19,8 @@ import Mathlib.Tactic.Ring
 Error bounds for one element of complex `gemv` without transpose, as the reference BLAS computes
 it when the result is finite: `((s + (α x₁) a₁) + (α x₂) a₂) + ⋯`, with the textbook product
 `ComplexFloat32.mulTextbook`. With `u = 2 ^ (-24)`, `η = 2 ^ (-150)`, `n` terms and
-`‖z‖ = |z.re| + |z.im|`, if the result is finite, each part is within
-`((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖ ∑ ‖xᵢ‖ ‖aᵢ‖) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖ +
+`‖z‖₁ = |z.re| + |z.im|`, if the result is finite, each part is within
+`((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖₁ ∑ ‖xᵢ‖₁ ‖aᵢ‖₁) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖₁ +
 2 (1 + u) ^ (n + 1) n η`
 of the exact part, where `|s|` is the absolute value of that part of `s`.
 -/
@@ -127,21 +127,19 @@ theorem abs_mulTextbook_sub_le (z w : ComplexFloat32) (h : (mulTextbook z w).isF
     simpa [mulTextbook, Complex.mul_im] using this
 
 /-- One term of complex `gemv`: if `mulTextbook (mulTextbook α x) a` is finite, each part is
-within `((1 + u) ^ 6 - 1) ‖α‖ ‖x‖ ‖a‖ + 2 (1 + u) ^ 5 η ‖a‖ + 2 (1 + u) η` of the exact part of
-`α x a`, where `‖z‖ = |z.re| + |z.im|`, `u = 2 ^ (-24)` and `η = 2 ^ (-150)`. -/
+within `((1 + u) ^ 6 - 1) ‖α‖₁ ‖x‖₁ ‖a‖₁ + 2 (1 + u) ^ 5 η ‖a‖₁ + 2 (1 + u) η` of the exact part of
+`α x a`, where `‖z‖₁ = |z.re| + |z.im|`, `u = 2 ^ (-24)` and `η = 2 ^ (-150)`. -/
 theorem abs_mulTextbook_mulTextbook_sub_le (α x a : ComplexFloat32)
     (h : (mulTextbook (mulTextbook α x) a).isFinite) :
     |(mulTextbook (mulTextbook α x) a).re.toReal -
         (α.toComplex * x.toComplex * a.toComplex).re| ≤
-      ((1 + 2 ^ (-24 : Int)) ^ 6 - 1) * ((|α.re.toReal| + |α.im.toReal|) *
-          ((|x.re.toReal| + |x.im.toReal|) * (|a.re.toReal| + |a.im.toReal|))) +
-        2 * (1 + 2 ^ (-24 : Int)) ^ 5 * 2 ^ (-150 : Int) * (|a.re.toReal| + |a.im.toReal|) +
+      ((1 + 2 ^ (-24 : Int)) ^ 6 - 1) * (‖α‖₁ * (‖x‖₁ * ‖a‖₁)) +
+        2 * (1 + 2 ^ (-24 : Int)) ^ 5 * 2 ^ (-150 : Int) * ‖a‖₁ +
         2 * (1 + 2 ^ (-24 : Int)) * 2 ^ (-150 : Int) ∧
     |(mulTextbook (mulTextbook α x) a).im.toReal -
         (α.toComplex * x.toComplex * a.toComplex).im| ≤
-      ((1 + 2 ^ (-24 : Int)) ^ 6 - 1) * ((|α.re.toReal| + |α.im.toReal|) *
-          ((|x.re.toReal| + |x.im.toReal|) * (|a.re.toReal| + |a.im.toReal|))) +
-        2 * (1 + 2 ^ (-24 : Int)) ^ 5 * 2 ^ (-150 : Int) * (|a.re.toReal| + |a.im.toReal|) +
+      ((1 + 2 ^ (-24 : Int)) ^ 6 - 1) * (‖α‖₁ * (‖x‖₁ * ‖a‖₁)) +
+        2 * (1 + 2 ^ (-24 : Int)) ^ 5 * 2 ^ (-150 : Int) * ‖a‖₁ +
         2 * (1 + 2 ^ (-24 : Int)) * 2 ^ (-150 : Int) := by
   obtain ⟨ht, -, hc₁, hc₂⟩ := abs_mulTextbook_sub_le _ _ h
   obtain ⟨-, -, ht₁, ht₂⟩ := abs_mulTextbook_sub_le _ _ ht
@@ -206,28 +204,26 @@ theorem abs_mulTextbook_mulTextbook_sub_le (α x a : ComplexFloat32)
 
 /-- One element of complex `gemv` without transpose: if
 `ps.foldl (fun t p => t + mulTextbook (mulTextbook α p.1) p.2) s` is finite, each part is within
-`((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖ ∑ ‖xᵢ‖ ‖aᵢ‖) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖ +
+`((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖₁ ∑ ‖xᵢ‖₁ ‖aᵢ‖₁) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖₁ +
 2 (1 + u) ^ (n + 1) n η`
 of the same part of `s + α ∑ xᵢ aᵢ`, where `pᵢ = (xᵢ, aᵢ)`, `|s|` is the absolute value of that
-part of `s`, `‖z‖ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and
+part of `s`, `‖z‖₁ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and
 `η = 2 ^ (-150)`. -/
 theorem abs_gemv_sub_le (α s : ComplexFloat32) (ps : List (ComplexFloat32 × ComplexFloat32))
     (h : (ps.foldl (fun t p => t + mulTextbook (mulTextbook α p.1) p.2) s).isFinite) :
     |(ps.foldl (fun t p => t + mulTextbook (mulTextbook α p.1) p.2) s).toComplex.re -
         (s.toComplex + (ps.map fun p => α.toComplex * p.1.toComplex * p.2.toComplex).sum).re| ≤
       ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 6) - 1) * (|s.re.toReal| +
-          (|α.re.toReal| + |α.im.toReal|) * (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+          ‖α‖₁ * (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 5) * 2 ^ (-150 : Int) *
-          (ps.map fun p => |p.2.re.toReal| + |p.2.im.toReal|).sum +
+          (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.2‖₁).sum +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int) ∧
     |(ps.foldl (fun t p => t + mulTextbook (mulTextbook α p.1) p.2) s).toComplex.im -
         (s.toComplex + (ps.map fun p => α.toComplex * p.1.toComplex * p.2.toComplex).sum).im| ≤
       ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 6) - 1) * (|s.im.toReal| +
-          (|α.re.toReal| + |α.im.toReal|) * (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+          ‖α‖₁ * (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 5) * 2 ^ (-150 : Int) *
-          (ps.map fun p => |p.2.re.toReal| + |p.2.im.toReal|).sum +
+          (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.2‖₁).sum +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int) := by
   have hre : ∀ l : List ℂ, l.sum.re = (l.map Complex.re).sum := fun l => by
     induction l with
@@ -250,10 +246,7 @@ theorem abs_gemv_sub_le (α s : ComplexFloat32) (ps : List (ComplexFloat32 × Co
         ps.map (im ∘ fun p => mulTextbook (mulTextbook α p.1) p.2) := List.mem_map.2 ⟨p, hp, rfl⟩
     exact (isFinite_iff _).2 ⟨(Float32.isFinite_of_isFinite_foldl_add hf.1).2 _ m₁,
       (Float32.isFinite_of_isFinite_foldl_add hf.2).2 _ m₂⟩
-  have hW : ∀ p ∈ ps, |(α.toComplex * p.1.toComplex * p.2.toComplex).re| +
-      |(α.toComplex * p.1.toComplex * p.2.toComplex).im| ≤
-      (|α.re.toReal| + |α.im.toReal|) *
-        ((|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)) :=
+  have hW : ∀ p ∈ ps, ‖α.toComplex * p.1.toComplex * p.2.toComplex‖₁ ≤ ‖α‖₁ * (‖p.1‖₁ * ‖p.2‖₁) :=
     fun p _ => by
       have k₁ := abs_re_add_abs_im_mul_le (α.toComplex * p.1.toComplex) p.2.toComplex
       have k₂ := abs_re_add_abs_im_mul_le α.toComplex p.1.toComplex
@@ -269,9 +262,8 @@ theorem abs_gemv_sub_le (α s : ComplexFloat32) (ps : List (ComplexFloat32 × Co
   have kr := Float32.abs_toReal_foldl_add_map_sub_le s.re ps
     (fun p => (mulTextbook (mulTextbook α p.1) p.2).re)
     (fun p => (α.toComplex * p.1.toComplex * p.2.toComplex).re)
-    (fun p => (|α.re.toReal| + |α.im.toReal|) *
-      ((|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)))
-    (fun p => |p.2.re.toReal| + |p.2.im.toReal|) hk
+    (fun p => ‖α‖₁ * (‖p.1‖₁ * ‖p.2‖₁))
+    (fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.2‖₁) hk
     hf.1
     (fun p hp => by have := hW p hp; have := abs_nonneg (α.toComplex * p.1.toComplex *
       p.2.toComplex).im; linarith)
@@ -279,9 +271,8 @@ theorem abs_gemv_sub_le (α s : ComplexFloat32) (ps : List (ComplexFloat32 × Co
   have ki := Float32.abs_toReal_foldl_add_map_sub_le s.im ps
     (fun p => (mulTextbook (mulTextbook α p.1) p.2).im)
     (fun p => (α.toComplex * p.1.toComplex * p.2.toComplex).im)
-    (fun p => (|α.re.toReal| + |α.im.toReal|) *
-      ((|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)))
-    (fun p => |p.2.re.toReal| + |p.2.im.toReal|) hk
+    (fun p => ‖α‖₁ * (‖p.1‖₁ * ‖p.2‖₁))
+    (fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.2‖₁) hk
     hf.2
     (fun p hp => by have := hW p hp; have := abs_nonneg (α.toComplex * p.1.toComplex *
       p.2.toComplex).re; linarith)
@@ -297,8 +288,8 @@ theorem abs_gemv_sub_le (α s : ComplexFloat32) (ps : List (ComplexFloat32 × Co
 
 /-- A dot product with the textbook product: if
 `ps.foldl (fun t p => t + mulTextbook p.1 p.2) ⟨0, 0⟩` is finite, each part is within
-`((1 + u) ^ (n + 2) - 1) ∑ ‖aᵢ‖ ‖xᵢ‖ + 2 (1 + u) ^ (n + 1) n η` of the same part of `∑ aᵢ xᵢ`,
-where `pᵢ = (aᵢ, xᵢ)`, `‖z‖ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and
+`((1 + u) ^ (n + 2) - 1) ∑ ‖aᵢ‖₁ ‖xᵢ‖₁ + 2 (1 + u) ^ (n + 1) n η` of the same part of `∑ aᵢ xᵢ`,
+where `pᵢ = (aᵢ, xᵢ)`, `‖z‖₁ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and
 `η = 2 ^ (-150)`. -/
 theorem abs_dotTextbook_sub_le (ps : List (ComplexFloat32 × ComplexFloat32))
     (h : (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t + mulTextbook p.1 p.2)
@@ -307,15 +298,15 @@ theorem abs_dotTextbook_sub_le (ps : List (ComplexFloat32 × ComplexFloat32))
       (⟨0, 0⟩ : ComplexFloat32)).toComplex.re -
         (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
           p.1.toComplex * p.2.toComplex).sum.re| ≤
-      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) * (ps.map fun p =>
-          (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum +
+      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) *
+        (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int) ∧
     |(ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t + mulTextbook p.1 p.2)
       (⟨0, 0⟩ : ComplexFloat32)).toComplex.im -
         (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
           p.1.toComplex * p.2.toComplex).sum.im| ≤
-      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) * (ps.map fun p =>
-          (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum +
+      ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) *
+        (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum +
         2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int) := by
   have hre : ∀ l : List ℂ, l.sum.re = (l.map Complex.re).sum := fun l => by
     induction l with
@@ -341,9 +332,7 @@ theorem abs_dotTextbook_sub_le (ps : List (ComplexFloat32 × ComplexFloat32))
       (Float32.isFinite_of_isFinite_foldl_add hf.2).2 _ m₂⟩
   have hu : (0 : ℝ) ≤ 2 ^ (-24 : Int) := by positivity
   have hv : (0 : ℝ) ≤ (1 + 2 ^ (-24 : Int)) ^ 2 - 1 := by nlinarith
-  have hW : ∀ p ∈ ps, |(p.1.toComplex * p.2.toComplex).re| +
-      |(p.1.toComplex * p.2.toComplex).im| ≤
-      (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|) := fun p _ => by
+  have hW : ∀ p ∈ ps, ‖p.1.toComplex * p.2.toComplex‖₁ ≤ ‖p.1‖₁ * ‖p.2‖₁ := fun p _ => by
     have := abs_re_add_abs_im_mul_le p.1.toComplex p.2.toComplex
     simpa only [toComplex_re, toComplex_im] using this
   have hP : ∀ {a b c d : ℝ}, |a * b| + |c * d| ≤ (|a| + |c|) * (|b| + |d|) := fun {a b c d} => by
@@ -352,7 +341,7 @@ theorem abs_dotTextbook_sub_le (ps : List (ComplexFloat32 × ComplexFloat32))
     simp only [abs_mul]; nlinarith [abs_nonneg a, abs_nonneg b, abs_nonneg c, abs_nonneg d]
   have kr := Float32.abs_toReal_foldl_add_map_sub_le (0 : Float32) ps
     (fun p => (mulTextbook p.1 p.2).re) (fun p => (p.1.toComplex * p.2.toComplex).re)
-    (fun p => (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|))
+    (fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁)
     (fun p => 0) (k₂ := 0) (k₃ := 2 * (1 + 2 ^ (-24 : Int)) * 2 ^ (-150 : Int)) hv hf.1
     (fun p hp => by have := hW p hp; have := abs_nonneg (p.1.toComplex * p.2.toComplex).im
                     linarith)
@@ -363,7 +352,7 @@ theorem abs_dotTextbook_sub_le (ps : List (ComplexFloat32 × ComplexFloat32))
       linarith)
   have ki := Float32.abs_toReal_foldl_add_map_sub_le (0 : Float32) ps
     (fun p => (mulTextbook p.1 p.2).im) (fun p => (p.1.toComplex * p.2.toComplex).im)
-    (fun p => (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|))
+    (fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁)
     (fun p => 0) (k₂ := 0) (k₃ := 2 * (1 + 2 ^ (-24 : Int)) * 2 ^ (-150 : Int)) hv hf.2
     (fun p hp => by have := hW p hp; have := abs_nonneg (p.1.toComplex * p.2.toComplex).re
                     linarith)
@@ -383,10 +372,10 @@ theorem abs_dotTextbook_sub_le (ps : List (ComplexFloat32 × ComplexFloat32))
 
 /-- One element of complex `gemv` with transpose: if
 `b + mulTextbook α (ps.foldl (fun t p => t + mulTextbook p.1 p.2) ⟨0, 0⟩)` is finite, each part is
-within `((1 + u) ^ (n + 5) - 1) (|b| + ‖α‖ ∑ ‖aᵢ‖ ‖xᵢ‖) + 2 (1 + u) ^ (n + 4) ‖α‖ n η +
+within `((1 + u) ^ (n + 5) - 1) (|b| + ‖α‖₁ ∑ ‖aᵢ‖₁ ‖xᵢ‖₁) + 2 (1 + u) ^ (n + 4) ‖α‖₁ n η +
 2 (1 + u) ^ 2 η`
 of the same part of `b + α ∑ aᵢ xᵢ`, where `pᵢ = (aᵢ, xᵢ)`, `|b|` is the absolute value of that
-part of `b`, `‖z‖ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and
+part of `b`, `‖z‖₁ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and
 `η = 2 ^ (-150)`. With `aᵢ` replaced by its conjugate, this is `gemv` with conjugate transpose.
 -/
 theorem abs_gemvT_sub_le (b α : ComplexFloat32) (ps : List (ComplexFloat32 × ComplexFloat32))
@@ -397,27 +386,20 @@ theorem abs_gemvT_sub_le (b α : ComplexFloat32) (ps : List (ComplexFloat32 × C
         (b.toComplex + α.toComplex * (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
           p.1.toComplex * p.2.toComplex).sum).re| ≤
       ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 5) - 1) * (|b.re.toReal| +
-          (|α.re.toReal| + |α.im.toReal|) * (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
-        2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 4) * (|α.re.toReal| + |α.im.toReal|) *
-          ps.length * 2 ^ (-150 : Int) +
+          ‖α‖₁ * (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
+        2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 4) * ‖α‖₁ * ps.length * 2 ^ (-150 : Int) +
         2 * (1 + 2 ^ (-24 : Int)) ^ 2 * 2 ^ (-150 : Int) ∧
     |(b + mulTextbook α (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
         t + mulTextbook p.1 p.2) (⟨0, 0⟩ : ComplexFloat32))).toComplex.im -
         (b.toComplex + α.toComplex * (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
           p.1.toComplex * p.2.toComplex).sum).im| ≤
       ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 5) - 1) * (|b.im.toReal| +
-          (|α.re.toReal| + |α.im.toReal|) * (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
-        2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 4) * (|α.re.toReal| + |α.im.toReal|) *
-          ps.length * 2 ^ (-150 : Int) +
+          ‖α‖₁ * (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
+        2 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 4) * ‖α‖₁ * ps.length * 2 ^ (-150 : Int) +
         2 * (1 + 2 ^ (-24 : Int)) ^ 2 * 2 ^ (-150 : Int) := by
-  have hT : |(ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum.re| +
-      |(ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum.im| ≤
-      (ps.map fun p =>
-        (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum := by
+  have hT : ‖(ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+        p.1.toComplex * p.2.toComplex).sum‖₁ ≤
+      (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum := by
     clear h
     induction ps with
     | nil => simp
@@ -446,8 +428,7 @@ theorem abs_gemvT_sub_le (b α : ComplexFloat32) (ps : List (ComplexFloat32 × C
     Complex.mul_im, er, ei] at hp₁ hp₂ d₁ d₂ hT ⊢
   generalize (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => p.1.toComplex * p.2.toComplex).sum
     = T at *
-  generalize (ps.map fun p =>
-    (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum = S at *
+  generalize (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum = S at *
   generalize (b.re + (mulTextbook α D).re).toReal = f₁ at *
   generalize (b.im + (mulTextbook α D).im).toReal = f₂ at *
   generalize (mulTextbook α D).re.toReal = w₁ at *

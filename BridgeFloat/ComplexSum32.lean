@@ -197,15 +197,11 @@ theorem abs_foldl_add_mul_sub_le (s : ComplexFloat32) (ps : List (ComplexFloat32
     rw [add_sub_cancel] at hB
     exact abs_sum_chain hG hc hS₂ hD hB
 
-/-- The difference `z - ∑ xᵢ yᵢ` has norm at most `‖z‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`, where
-`‖z‖ = |z.re| + |z.im|`. -/
+/-- The difference `z - ∑ xᵢ yᵢ` has norm at most `‖z‖₁ + ∑ ‖xᵢ‖₁ ‖yᵢ‖₁`, where
+`‖z‖₁ = |z.re| + |z.im|`. -/
 theorem abs_sub_sum_le (z : ℂ) (ps : List (ComplexFloat32 × ComplexFloat32)) :
-    |(z - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum).re| +
-      |(z - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum).im| ≤
-      |z.re| + |z.im| + (ps.map fun p =>
-        (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum := by
+    ‖z - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => p.1.toComplex * p.2.toComplex).sum‖₁ ≤
+      ‖z‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum := by
   induction ps generalizing z with
   | nil => simp
   | cons q l ih =>
@@ -224,14 +220,10 @@ theorem abs_sub_sum_le (z : ℂ) (ps : List (ComplexFloat32 × ComplexFloat32)) 
     linarith
 
 /-- The sum of the absolute values of the parts of a sum of complex products is at most the sum
-of `‖aᵢ‖ ‖bᵢ‖`, where `‖z‖ = |z.re| + |z.im|`. -/
+of `‖aᵢ‖₁ ‖bᵢ‖₁`, where `‖z‖₁ = |z.re| + |z.im|`. -/
 theorem abs_re_add_abs_im_sum_le (ps : List (ComplexFloat32 × ComplexFloat32)) :
-    |(ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum.re| +
-      |(ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum.im| ≤
-      (ps.map fun p =>
-        (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum := by
+    ‖(ps.map fun (p : ComplexFloat32 × ComplexFloat32) => p.1.toComplex * p.2.toComplex).sum‖₁ ≤
+      (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum := by
   have := abs_sub_sum_le 0 ps
   simpa only [zero_sub, Complex.neg_re, Complex.neg_im, abs_neg, Complex.zero_re,
     Complex.zero_im, abs_zero, add_zero, zero_add] using this

@@ -16,7 +16,7 @@ import Mathlib.Tactic.Ring
 
 Smith's algorithm divides `a + b i` by `c + d i`, with `|d| ≤ |c|`, as
 `((a + b ρ) + (b - a ρ) i) / (c + d ρ)`, where `ρ = d / c`. This file bounds the backward error
-`‖(c + d i) (x + y i) - (a + b i)‖`, with `‖z‖ = |z.re| + |z.im|`, of computed parts `x` and `y`
+`‖(c + d i) (x + y i) - (a + b i)‖₁`, with `‖z‖₁ = |z.re| + |z.im|`, of computed parts `x` and `y`
 in terms of the errors of the computed numerators and denominator.
 -/
 
