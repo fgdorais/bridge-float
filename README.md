@@ -78,13 +78,21 @@ models. This library proves, from the models themselves:
   (1 + u) ^ (n + 2) (n + 1) η + |a| η`; with `α` last,
   `|α (b - ∑ xᵢ yᵢ) - a y| ≤ |α| ((1 + u) ^ (n + 3) - 1) (|b| + ∑ |xᵢ yᵢ|) +
   |α| (1 + u) ^ (n + 2) n η + ((1 + u) |α| + 1) |a| η`; unit diagonals have similar bounds;
+- one element of complex `trsm`, in the same two forms, with the textbook product: with `α` first,
+  `‖α b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 4) - 1) K + 4 (1 + u) ^ (n + 3) (n + 2) η) +
+  ε ((1 + u) ^ 2 K + 4 (1 + u) η) + δ` with `K = ‖α‖ ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`, given the backward error
+  `ε`, `δ` of the division as for complex `trsv`; with `α` last, `‖α (b - ∑ xᵢ yᵢ) - a y‖` is at
+  most `‖α‖ ((2 (1 + u) ^ 2 - 1) R + 2 ((1 + u) ^ 2 - 1) C) + 4 (1 + u) ‖a‖ η`, where `R` is the
+  bound of complex `trsv`; unit diagonals have similar bounds, and gfortran's division (below)
+  gives `ε` and `δ`;
 - gfortran's complex division, which the reference BLAS uses: in `Float`, libgcc's `__divdc3`
   (Smith's algorithm with scaling), as `ComplexFloat.divGfortran`: if `w` is finite and
   non-zero with parts at most `2 ^ 969` in absolute value and `q = z / w` is finite, then
   `‖w q - z‖ ≤ 2 ^ (-45) ‖z‖ + 2 ^ (-1068) (1 + ‖w‖)`; in `Float32`, libgcc's `__divsc3` (the
   textbook quotient computed in `Float`), as `ComplexFloat32.divGfortran`: if `w` is finite and
   non-zero and `q` is finite, then `‖w q - z‖ ≤ 2 ^ (-22) ‖z‖ + 2 ^ (-148) ‖w‖`. Plugged into the
-  bound above, these give the row residual of complex `trsv` with a non-unit diagonal.
+  bounds above, these give the row residuals of complex `trsv` and `trsm` with a non-unit
+  diagonal.
 - conversions between `Float32` and `Float` (`Float32.toFloat'` exact, `Float.toFloat32'` with
   relative error `2 ^ (-24)` or absolute error `2 ^ (-150)`). Core's conversions are opaque in
   this toolchain; these are copies of the definitions in core's development branch, which has a
@@ -94,9 +102,10 @@ models. This library proves, from the models themselves:
 `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
 `BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
 `BridgeFloat/Gemv32.lean`, `BridgeFloat/ComplexGemv32.lean`, `BridgeFloat/Gemm32.lean`,
-`BridgeFloat/ComplexGemm32.lean`, `BridgeFloat/Trsv32.lean`, `BridgeFloat/ComplexTrsv32.lean` and
-`BridgeFloat/Trsm32.lean` are generated from the files of the same name without `32` by
-`python3 scripts/generate.py`; edit the `Float` files and rerun the script.
+`BridgeFloat/ComplexGemm32.lean`, `BridgeFloat/Trsv32.lean`, `BridgeFloat/ComplexTrsv32.lean`,
+`BridgeFloat/Trsm32.lean` and `BridgeFloat/ComplexTrsm32.lean` are generated from the files of the
+same name without `32` by `python3 scripts/generate.py`; edit the `Float` files and rerun the
+script.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 

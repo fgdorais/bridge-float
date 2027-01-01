@@ -28,6 +28,7 @@ public import BridgeFloat.Real.Gemm
 public import BridgeFloat.Real.SmithDiv
 public import BridgeFloat.Real.TextbookDiv
 public import BridgeFloat.Real.Trsm
+public import BridgeFloat.Real.ComplexTrsm
 public import BridgeFloat.Real.TwoProd
 public import BridgeFloat.Scalar
 public import BridgeFloat.Scalar32
@@ -51,6 +52,8 @@ public import BridgeFloat.ComplexTrsv
 public import BridgeFloat.ComplexTrsv32
 public import BridgeFloat.Trsm
 public import BridgeFloat.Trsm32
+public import BridgeFloat.ComplexTrsm
+public import BridgeFloat.ComplexTrsm32
 public import BridgeFloat.ComplexDivGfortran
 public import BridgeFloat.ComplexDivGfortran32
 public import BridgeFloat.Convert
