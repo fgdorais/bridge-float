@@ -19,10 +19,11 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = {f"{src}/{name}.lean": f"{dst}/{name}.lean"
            for src, dst, names in [
-               ("Float64", "Float32", ["Basic", "Scalar", "Sum", "Axpy", "Gemv", "Gemm", "Trsv",
-                                       "Trsm"]),
-               ("ComplexFloat64", "ComplexFloat32", ["Basic", "Sum", "MulTextbook", "Axpy", "Gemv",
-                                                     "Gemm", "Trsv", "Trsm"])]
+               ("Float64", "Float32", ["Basic", "Scale", "Hypot", "MulErr", "Sum", "Axpy", "Gemv",
+                                       "Gemm", "Trsv", "Trsm"]),
+               ("ComplexFloat64", "ComplexFloat32", ["Basic", "Mul", "Div", "Abs", "Sum",
+                                                     "MulTextbook", "Axpy", "Gemv", "Gemm",
+                                                     "Trsv", "Trsm"])]
            for name in names}
 # Constants of binary64 and binary32, as integer literals:
 # * the precision p (u = 2 ^ -p), the stored mantissa bits p - 1, and p + 1;
