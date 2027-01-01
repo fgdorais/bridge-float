@@ -122,4 +122,14 @@ theorem abs_toReal_foldl_add_mul_sub_le (s : Float) (ps : List (Float × Float))
   rw [e₁]
   linarith
 
+/-- The absolute value of a sum of products is at most the sum of their absolute values. -/
+theorem abs_sum_map_mul_le (ps : List (Float × Float)) :
+    |(ps.map fun p => p.1.toReal * p.2.toReal).sum| ≤
+      (ps.map fun p => |p.1.toReal * p.2.toReal|).sum := by
+  induction ps with
+  | nil => simp
+  | cons q l ih =>
+    simp only [List.map_cons, List.sum_cons]
+    exact (abs_add_le _ _).trans (by linarith)
+
 end Float

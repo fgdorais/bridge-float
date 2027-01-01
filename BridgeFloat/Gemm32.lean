@@ -35,16 +35,6 @@ namespace Float32
 
 open BridgeFloat
 
-/-- The absolute value of a sum of products is at most the sum of their absolute values. -/
-theorem abs_sum_map_mul_le (ps : List (Float32 × Float32)) :
-    |(ps.map fun p => p.1.toReal * p.2.toReal).sum| ≤
-      (ps.map fun p => |p.1.toReal * p.2.toReal|).sum := by
-  induction ps with
-  | nil => simp
-  | cons q l ih =>
-    simp only [List.map_cons, List.sum_cons]
-    exact (abs_add_le _ _).trans (by linarith)
-
 /-- One element of `gemm` with `A` transposed and `β = 0`: if
 `α * ps.foldl (fun t p => t + p.1 * p.2) 0` is finite, it is within
 `((1 + u) ^ (n + 2) - 1) |α| ∑ |aᵢ bᵢ| + (1 + u) ^ (n + 1) |α| n η + η` of `α ∑ aᵢ bᵢ`, where

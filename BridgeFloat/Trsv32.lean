@@ -151,14 +151,8 @@ theorem abs_trsv_residual_le (b a : Float32) (ps : List (Float32 × Float32))
     add_nonneg (abs_nonneg _) (List.sum_nonneg fun _ hy => by
       obtain ⟨z, -, rfl⟩ := List.mem_map.1 hy; exact abs_nonneg _)
   have hX : |b.toReal - (ps.map fun p => p.1.toReal * p.2.toReal).sum| ≤
-      |b.toReal| + (ps.map fun p => |p.1.toReal * p.2.toReal|).sum := by
-    refine (abs_sub _ _).trans (add_le_add le_rfl ?_)
-    clear h hz hq hZ hW hG hu hη
-    induction ps with
-    | nil => simp
-    | cons q l ih =>
-      simp only [List.map_cons, List.sum_cons]
-      exact (abs_add_le _ _).trans (by linarith)
+      |b.toReal| + (ps.map fun p => |p.1.toReal * p.2.toReal|).sum :=
+    (abs_sub _ _).trans (add_le_add le_rfl (abs_sum_map_mul_le ps))
   rw [show (1 + 2 ^ (-24 : Int) : ℝ) ^ (ps.length + 2) =
       (1 + 2 ^ (-24 : Int)) * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) by ring,
     show (1 + 2 ^ (-24 : Int) : ℝ) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int) =

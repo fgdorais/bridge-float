@@ -24,6 +24,7 @@ public import BridgeFloat.Real.Sum
 public import BridgeFloat.Real.Axpy
 public import BridgeFloat.Real.Gemv
 public import BridgeFloat.Real.ComplexGemv
+public import BridgeFloat.Real.ComplexNorm
 public import BridgeFloat.Real.Gemm
 public import BridgeFloat.Real.SmithDiv
 public import BridgeFloat.Real.TextbookDiv

@@ -14,8 +14,8 @@ import Mathlib.Tactic.Ring
 /-!
 # Recursive summation
 
-Real lemmas for the error of a left-to-right sum: one step of the induction, and sums over a list
-of perturbed terms.
+Real lemmas for the error of a left-to-right sum: one step of the induction, sums over a list
+of perturbed terms, and chaining the error of a sum of perturbed terms.
 -/
 
 public section
@@ -45,18 +45,19 @@ theorem abs_sum_step {u g a x c f r R : ℝ} (hu : 0 ≤ u) (hg : 1 ≤ g) (hR :
       (g - 1) * ((1 + u) * (|a| + |x|)) + u * (|a| + |x|) + ((1 + u) * g - 1) * R := by ring
   linarith
 
-/-- Summing perturbed terms: if each `f a` is `g a` with error at most `u |g a| + η`, then
-`∑ f` is `∑ g` with error at most `u ∑ |g| + n η`, and `∑ |f| ≤ (1 + u) ∑ |g| + n η`. -/
-theorem abs_sum_map_sub_le {α : Type*} (l : List α) (f g : α → ℝ) {u η : ℝ}
-    (h : ∀ a ∈ l, |f a - g a| ≤ u * |g a| + η) :
-    |(l.map f).sum - (l.map g).sum| ≤ u * (l.map fun a => |g a|).sum + l.length * η ∧
-      (l.map fun a => |f a|).sum ≤ (1 + u) * (l.map fun a => |g a|).sum + l.length * η := by
+/-- Summing perturbed terms with an error `e a` of their own: if each `f a` is `g a` with error at
+most `u |g a| + e a`, then `∑ f` is `∑ g` with error at most `u ∑ |g| + ∑ e`, and
+`∑ |f| ≤ (1 + u) ∑ |g| + ∑ e`. -/
+theorem abs_sum_map_sub_le_add {α : Type*} (l : List α) (f g e : α → ℝ) {u : ℝ}
+    (h : ∀ a ∈ l, |f a - g a| ≤ u * |g a| + e a) :
+    |(l.map f).sum - (l.map g).sum| ≤ u * (l.map fun a => |g a|).sum + (l.map e).sum ∧
+      (l.map fun a => |f a|).sum ≤ (1 + u) * (l.map fun a => |g a|).sum + (l.map e).sum := by
   induction l with
   | nil => simp
   | cons a l ih =>
     obtain ⟨ih₁, ih₂⟩ := ih fun b hb => h b (List.mem_cons_of_mem a hb)
     have ha := h a List.mem_cons_self
-    simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.cast_succ]
+    simp only [List.map_cons, List.sum_cons]
     have hfa : |f a| ≤ |g a| + |f a - g a| := by
       have := abs_sub_abs_le_abs_sub (f a) (g a); linarith
     have k : |f a + (l.map f).sum - (g a + (l.map g).sum)| ≤
@@ -65,13 +66,17 @@ theorem abs_sum_map_sub_le {α : Type*} (l : List α) (f g : α → ℝ) {u η :
       rwa [show f a - g a + ((l.map f).sum - (l.map g).sum) =
         f a + (l.map f).sum - (g a + (l.map g).sum) by ring] at this
     constructor
-    · have e : u * (|g a| + (l.map fun a => |g a|).sum) + ((l.length : ℝ) + 1) * η =
-          u * |g a| + η + (u * (l.map fun a => |g a|).sum + l.length * η) := by ring
-      rw [e]; linarith
-    · have e : (1 + u) * (|g a| + (l.map fun a => |g a|).sum) + ((l.length : ℝ) + 1) * η =
-          |g a| + (u * |g a| + η) + ((1 + u) * (l.map fun a => |g a|).sum + l.length * η) := by
-        ring
-      rw [e]; linarith
+    · rw [mul_add]; linarith
+    · rw [mul_add]; linarith
+
+/-- Summing perturbed terms: if each `f a` is `g a` with error at most `u |g a| + η`, then
+`∑ f` is `∑ g` with error at most `u ∑ |g| + n η`, and `∑ |f| ≤ (1 + u) ∑ |g| + n η`. -/
+theorem abs_sum_map_sub_le {α : Type*} (l : List α) (f g : α → ℝ) {u η : ℝ}
+    (h : ∀ a ∈ l, |f a - g a| ≤ u * |g a| + η) :
+    |(l.map f).sum - (l.map g).sum| ≤ u * (l.map fun a => |g a|).sum + l.length * η ∧
+      (l.map fun a => |f a|).sum ≤ (1 + u) * (l.map fun a => |g a|).sum + l.length * η := by
+  have := abs_sum_map_sub_le_add l f g (fun _ => η) h
+  simpa only [List.map_const', List.sum_replicate, nsmul_eq_mul] using this
 
 /-- Summing terms perturbed relative to weights: if `|g a| ≤ w a` and each `f a` is `g a` with
 error at most `v w a`, then `∑ f` is `∑ g` with error at most `v ∑ w`, and
@@ -101,22 +106,31 @@ theorem abs_sum_map_sub_le_weight {α : Type*} (l : List α) (f g w : α → ℝ
         ring
       rw [e]; linarith
 
+/-- Chaining the error of a sum of perturbed terms, with an absolute part: if `F` is `s + Q` with
+error at most `(G - 1) (|s| + B) + E`, `Q` is `P` with error at most `u W + R` and
+`B ≤ (1 + u) W + R`, then `F` is `s + P` with error at most `(G (1 + u) - 1) (|s| + W) + G R + E`.
+-/
+theorem abs_sum_chain_add {F s Q P B W G u E R : ℝ} (hG : 1 ≤ G) (hu : 0 ≤ u)
+    (hS : |F - (s + Q)| ≤ (G - 1) * (|s| + B) + E) (hD : |Q - P| ≤ u * W + R)
+    (hB : B ≤ (1 + u) * W + R) :
+    |F - (s + P)| ≤ (G * (1 + u) - 1) * (|s| + W) + G * R + E := by
+  have k₁ : |F - (s + P)| ≤ |F - (s + Q)| + |Q - P| := by
+    have := abs_add_le (F - (s + Q)) (Q - P)
+    rwa [show F - (s + Q) + (Q - P) = F - (s + P) by ring] at this
+  have k₂ : (G - 1) * B ≤ (G - 1) * ((1 + u) * W + R) :=
+    mul_le_mul_of_nonneg_left hB (by linarith)
+  have k₃ : 0 ≤ G * u * |s| := by positivity
+  nlinarith
+
 /-- Chaining the error of a sum of perturbed terms: if `F` is `s + Q` with error at most
 `(G - 1) (|s| + B)`, `Q` is `P` with error at most `(c - 1) W` and `B ≤ c W`, then `F` is
 `s + P` with error at most `(G c - 1) (|s| + W)`. -/
 theorem abs_sum_chain {F s Q P B W G c : ℝ} (hG : 1 ≤ G) (hc : 1 ≤ c)
     (hS : |F - (s + Q)| ≤ (G - 1) * (|s| + B)) (hD : |Q - P| ≤ (c - 1) * W) (hB : B ≤ c * W) :
     |F - (s + P)| ≤ (G * c - 1) * (|s| + W) := by
-  have k₁ : |F - (s + P)| ≤ |F - (s + Q)| + |Q - P| := by
-    have := abs_add_le (F - (s + Q)) (Q - P)
-    rwa [show F - (s + Q) + (Q - P) = F - (s + P) by ring] at this
-  have k₂ : (G - 1) * (|s| + B) ≤ (G - 1) * (|s| + c * W) :=
-    mul_le_mul_of_nonneg_left (by linarith) (by linarith)
-  have k₃ : (G - 1) * |s| ≤ (G * c - 1) * |s| :=
-    mul_le_mul_of_nonneg_right (by nlinarith) (abs_nonneg s)
-  have e : (G * c - 1) * (|s| + W) = (G * c - 1) * |s| + (G - 1) * (c * W) + (c - 1) * W := by
-    ring
-  have e' : (G - 1) * (|s| + c * W) = (G - 1) * |s| + (G - 1) * (c * W) := by ring
-  rw [e]; linarith
+  have := abs_sum_chain_add (F := F) (s := s) (Q := Q) (P := P) (B := B) (W := W) (u := c - 1)
+    (R := 0) (E := 0) hG (by linarith) (by rwa [add_zero]) (by rwa [add_zero])
+    (by rwa [add_sub_cancel, add_zero])
+  rwa [add_sub_cancel, mul_zero, add_zero, add_zero] at this
 
 end BridgeFloat
