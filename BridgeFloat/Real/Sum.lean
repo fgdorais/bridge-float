@@ -69,6 +69,17 @@ theorem abs_sum_map_sub_le_add {α : Type*} (l : List α) (f g e : α → ℝ) {
     · rw [mul_add]; linarith
     · rw [mul_add]; linarith
 
+/-- Monotonicity of sums over a list. -/
+theorem sum_map_le_sum_map {α : Type*} (l : List α) (f g : α → ℝ) (h : ∀ a ∈ l, f a ≤ g a) :
+    (l.map f).sum ≤ (l.map g).sum := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    simp only [List.map_cons, List.sum_cons]
+    have := h a List.mem_cons_self
+    have := ih fun b hb => h b (List.mem_cons_of_mem a hb)
+    linarith
+
 /-- Summing perturbed terms: if each `f a` is `g a` with error at most `u |g a| + η`, then
 `∑ f` is `∑ g` with error at most `u ∑ |g| + n η`, and `∑ |f| ≤ (1 + u) ∑ |g| + n η`. -/
 theorem abs_sum_map_sub_le {α : Type*} (l : List α) (f g : α → ℝ) {u η : ℝ}

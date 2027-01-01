@@ -37,6 +37,10 @@ public import BridgeFloat.ComplexSum
 public import BridgeFloat.ComplexSum32
 public import BridgeFloat.Axpy
 public import BridgeFloat.Axpy32
+public import BridgeFloat.ComplexAxpy
+public import BridgeFloat.ComplexAxpy32
+public import BridgeFloat.ComplexMulTextbook
+public import BridgeFloat.ComplexMulTextbook32
 public import BridgeFloat.Gemv
 public import BridgeFloat.Gemv32
 public import BridgeFloat.ComplexGemv
@@ -55,6 +59,8 @@ public import BridgeFloat.ComplexTrsm
 public import BridgeFloat.ComplexTrsm32
 public import BridgeFloat.ComplexDivGfortran
 public import BridgeFloat.ComplexDivGfortran32
+public import BridgeFloat.ComplexSolveGfortran
+public import BridgeFloat.ComplexSolveGfortran32
 public import BridgeFloat.Convert
 
 /-!

@@ -92,6 +92,14 @@ theorem abs_toReal_mul_sub_le (x y : Float) (h : (x * y).isFinite) :
   simp only [toReal, hp, unpack_pack_of_isFinite _ _ hc h]
   exact herr
 
+/-- If `x * y` is finite, it is within `u |x y| + η` of `x y`. -/
+theorem abs_toReal_mul_sub_le_add (x y : Float) (h : (x * y).isFinite) :
+    |(x * y).toReal - x.toReal * y.toReal| ≤
+      2 ^ (-53 : Int) * |x.toReal * y.toReal| + 2 ^ (-1075 : Int) := by
+  have hu : (0 : ℝ) ≤ 2 ^ (-53 : Int) * |x.toReal * y.toReal| := by positivity
+  have hη : (0 : ℝ) ≤ 2 ^ (-1075 : Int) := by positivity
+  rcases (abs_toReal_mul_sub_le x y h).2.2 with k | k <;> linarith
+
 /-- A non-finite operand gives a non-finite sum. -/
 theorem isFinite_of_isFinite_add {x y : Float} (h : (x + y).isFinite) :
     x.isFinite ∧ y.isFinite :=

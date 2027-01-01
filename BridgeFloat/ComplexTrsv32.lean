@@ -2,7 +2,7 @@
 Copyright © 2026 François G. Dorais. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
--- This file is generated from BridgeFloat/ComplexTrsv.lean by scripts/generate.py. Do not edit.
+-- Generated from BridgeFloat/ComplexTrsv.lean by scripts/generate.py. Do not edit.
 module
 
 public import BridgeFloat.ComplexGemv32
@@ -29,62 +29,6 @@ cover both triangles, with or without (conjugate) transpose. With `u = 2 ^ (-24)
 -/
 
 public section
-
-namespace Float32
-
-open BridgeFloat
-
-/-- A recursive difference of computed terms: if `(cs.map c).foldl (· - ·) s` is finite and each
-`c p` is `g p` with error at most `k₁ W p + k₂ N p + k₃`, where `|g p| ≤ W p`, the difference is
-within `((1 + u) ^ n (1 + k₁) - 1) (|s| + ∑ W) + (1 + u) ^ n k₂ ∑ N + (1 + u) ^ n n k₃` of
-`s - ∑ g`, where `n` is the number of terms and `u = 2 ^ (-24)`. -/
-theorem abs_toReal_foldl_sub_map_sub_le {β : Type*} (s : Float32) (ps : List β) (c : β → Float32)
-    (g W N : β → ℝ) {k₁ k₂ k₃ : ℝ} (hk : 0 ≤ k₁) (h : ((ps.map c).foldl (· - ·) s).isFinite)
-    (hg : ∀ p ∈ ps, |g p| ≤ W p)
-    (he : ∀ p ∈ ps, |(c p).toReal - g p| ≤ k₁ * W p + k₂ * N p + k₃) :
-    |((ps.map c).foldl (· - ·) s).toReal - (s.toReal - (ps.map g).sum)| ≤
-      ((1 + 2 ^ (-24 : Int)) ^ ps.length * (1 + k₁) - 1) * (|s.toReal| + (ps.map W).sum) +
-        (1 + 2 ^ (-24 : Int)) ^ ps.length * k₂ * (ps.map N).sum +
-        (1 + 2 ^ (-24 : Int)) ^ ps.length * ps.length * k₃ := by
-  have hS := abs_toReal_foldl_sub_sub_le s _ h
-  simp only [List.map_map, Function.comp_def, List.length_map] at hS
-  obtain ⟨hD, hB⟩ := abs_sum_map_sub_le_add ps (fun p => (c p).toReal) g
-    (fun p => k₁ * W p + k₂ * N p + k₃) (u := 0) (fun p hp => by simpa using he p hp)
-  have hE : (ps.map fun p => k₁ * W p + k₂ * N p + k₃).sum =
-      k₁ * (ps.map W).sum + k₂ * (ps.map N).sum + ps.length * k₃ := by
-    clear h hS hD hB he hg
-    induction ps with
-    | nil => simp
-    | cons q l ih => simp only [List.map_cons, List.sum_cons, List.length_cons, ih]; push_cast; ring
-  have hW := sum_map_le_sum_map ps (fun p => |g p|) W hg
-  rw [hE] at hD hB
-  simp only [zero_mul, zero_add] at hD hB
-  have hG : (1 : ℝ) ≤ (1 + 2 ^ (-24 : Int)) ^ ps.length :=
-    one_le_pow₀ (by have : (0 : ℝ) ≤ 2 ^ (-24 : Int) := by positivity
-                    linarith)
-  generalize (1 + (2 : ℝ) ^ (-24 : Int)) ^ ps.length = G at *
-  generalize ((ps.map c).foldl (· - ·) s).toReal = F at *
-  generalize (ps.map fun p => (c p).toReal).sum = Q at *
-  generalize (ps.map g).sum = P at *
-  generalize (ps.map fun p => |(c p).toReal|).sum = B at *
-  generalize (ps.map W).sum = SW at *
-  generalize (ps.map N).sum = SN at *
-  generalize (ps.length : ℝ) = n at *
-  have k₁' : |F - (s.toReal - P)| ≤ |F - (s.toReal - Q)| + |Q - P| := by
-    have := abs_add_le (F - (s.toReal - Q)) (P - Q)
-    rwa [show F - (s.toReal - Q) + (P - Q) = F - (s.toReal - P) by ring, abs_sub_comm P] at this
-  have k₂' : (G - 1) * (|s.toReal| + B) ≤
-      (G - 1) * (|s.toReal| + (SW + (k₁ * SW + k₂ * SN + n * k₃))) :=
-    mul_le_mul_of_nonneg_left (by linarith) (by linarith)
-  have k₃' : 0 ≤ G * k₁ * |s.toReal| := by
-    have : 0 ≤ G := by linarith
-    positivity
-  have e : (G * (1 + k₁) - 1) * (|s.toReal| + SW) + G * k₂ * SN + G * n * k₃ =
-      (G - 1) * (|s.toReal| + (SW + (k₁ * SW + k₂ * SN + n * k₃))) +
-        (k₁ * SW + k₂ * SN + n * k₃) + G * k₁ * |s.toReal| := by ring
-  rw [e]; linarith
-
-end Float32
 
 namespace ComplexFloat32
 

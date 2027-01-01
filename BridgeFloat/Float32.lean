@@ -2,7 +2,7 @@
 Copyright © 2026 François G. Dorais. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
--- This file is generated from BridgeFloat/Float.lean by scripts/generate.py. Do not edit.
+-- Generated from BridgeFloat/Float.lean by scripts/generate.py. Do not edit.
 module
 
 public import BridgeFloat.Real.DivSqrt
@@ -92,6 +92,14 @@ theorem abs_toReal_mul_sub_le (x y : Float32) (h : (x * y).isFinite) :
   refine ⟨hx, hy, ?_⟩
   simp only [toReal, hp, unpack_pack_of_isFinite _ _ hc h]
   exact herr
+
+/-- If `x * y` is finite, it is within `u |x y| + η` of `x y`. -/
+theorem abs_toReal_mul_sub_le_add (x y : Float32) (h : (x * y).isFinite) :
+    |(x * y).toReal - x.toReal * y.toReal| ≤
+      2 ^ (-24 : Int) * |x.toReal * y.toReal| + 2 ^ (-150 : Int) := by
+  have hu : (0 : ℝ) ≤ 2 ^ (-24 : Int) * |x.toReal * y.toReal| := by positivity
+  have hη : (0 : ℝ) ≤ 2 ^ (-150 : Int) := by positivity
+  rcases (abs_toReal_mul_sub_le x y h).2.2 with k | k <;> linarith
 
 /-- A non-finite operand gives a non-finite sum. -/
 theorem isFinite_of_isFinite_add {x y : Float32} (h : (x + y).isFinite) :

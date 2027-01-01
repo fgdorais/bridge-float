@@ -23,17 +23,6 @@ public section
 
 namespace BridgeFloat
 
-/-- Monotonicity of sums over a list. -/
-theorem sum_map_le_sum_map {α : Type*} (l : List α) (f g : α → ℝ) (h : ∀ a ∈ l, f a ≤ g a) :
-    (l.map f).sum ≤ (l.map g).sum := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    simp only [List.map_cons, List.sum_cons]
-    have := h a List.mem_cons_self
-    have := ih fun b hb => h b (List.mem_cons_of_mem a hb)
-    linarith
-
 /-- Two rounded products, then a rounded sum: if `pᵢ` is `qᵢ` with error at most `u |qᵢ| + η`
 and `d` is `p₁ + p₂` with relative error `u`, then `d` is `q₁ + q₂` with error at most
 `((1 + u) ^ 2 - 1) (|q₁| + |q₂|) + 2 (1 + u) η`. -/
