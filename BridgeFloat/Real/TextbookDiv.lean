@@ -16,7 +16,7 @@ import Mathlib.Tactic.Ring
 
 Real lemmas for the textbook complex quotient
 `((a c + b d) / (c ^ 2 + d ^ 2), (b c - a d) / (c ^ 2 + d ^ 2))`: the error of a quotient
-`P' / D'` of perturbed values, and the backward error `‖w q - z‖` of approximate parts.
+`P' / D'` of perturbed values, and the backward error `‖w q - z‖₁` of approximate parts.
 -/
 
 public section

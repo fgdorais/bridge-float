@@ -22,8 +22,8 @@ then recovers infinities and zeros that came out as `NaN + NaN * I`, in `Float32
 `ComplexFloat32.divGfortran` is this function, with the same operations in the same order.
 
 The main result is a backward error bound: if `w ≠ 0` is finite and `q = divGfortran z w` is
-finite, then `‖w q - z‖ ≤ 2 ^ (-22) ‖z‖ + 2 ^ (-148) ‖w‖`, where `‖z‖ = |z.re| + |z.im|`. No range
-hypothesis is needed: the products are exact in `Float` and nothing overflows there.
+finite, then `‖w q - z‖₁ ≤ 2 ^ (-22) ‖z‖₁ + 2 ^ (-148) ‖w‖₁`, where `‖z‖₁ = |z.re| + |z.im|`. No
+range hypothesis is needed: the products are exact in `Float` and nothing overflows there.
 
 Core's conversions between `Float32` and `Float` are opaque in this toolchain, so
 `divGfortran` uses the copies `Float32.toFloat'` and `Float.toFloat32'` of their definitions in
@@ -34,6 +34,8 @@ definitions, the results here are about the modelled conversions, not core's.
 public section
 
 namespace ComplexFloat32
+
+open BridgeFloat
 
 /-- The quotient `z / w` that gfortran compiles, by `__divsc3` of libgcc: the textbook quotient,
 computed in `Float` and rounded to `Float32`, and then, when both of its parts are `NaN`, the
@@ -198,13 +200,11 @@ theorem abs_part_sub_le {N : Float} {c d : Float32} {P : ℝ} (hc : c.isFinite) 
     _ ≤ _ := add_le_add (mul_le_mul_of_nonneg_right e1 (abs_nonneg _)) e2
 
 /-- The backward error of `divGfortran`: if `w ≠ 0` is finite and `q = divGfortran z w` is finite,
-then `‖w q - z‖ ≤ 2 ^ (-22) ‖z‖ + 2 ^ (-148) ‖w‖`, where `‖z‖ = |z.re| + |z.im|`. -/
+then `‖w q - z‖₁ ≤ 2 ^ (-22) ‖z‖₁ + 2 ^ (-148) ‖w‖₁`, where `‖z‖₁ = |z.re| + |z.im|`. -/
 theorem abs_divGfortran_residual_le (z w : ComplexFloat32) (hw : w.isFinite)
     (hw0 : w.re.toReal ≠ 0 ∨ w.im.toReal ≠ 0) (h : (divGfortran z w).isFinite) :
-    |(w.toComplex * (divGfortran z w).toComplex - z.toComplex).re| +
-      |(w.toComplex * (divGfortran z w).toComplex - z.toComplex).im| ≤
-      2 ^ (-22 : Int) * (|z.re.toReal| + |z.im.toReal|) +
-        2 ^ (-148 : Int) * (|w.re.toReal| + |w.im.toReal|) := by
+    ‖w.toComplex * (divGfortran z w).toComplex - z.toComplex‖₁ ≤ 2 ^ (-22 : Int) * ‖z‖₁ +
+        2 ^ (-148 : Int) * ‖w‖₁ := by
   obtain ⟨hc, hd⟩ := (isFinite_iff w).1 hw
   have hD : 0 < w.re.toReal * w.re.toReal + w.im.toReal * w.im.toReal := by
     rcases hw0 with h0 | h0
@@ -231,9 +231,9 @@ theorem abs_divGfortran_residual_le (z w : ComplexFloat32) (hw : w.isFinite)
 BLAS computes it, dividing by the diagonal element `a` with `divGfortran`: if
 `z = ps.foldl (fun t p => t - mulTextbook p.1 p.2) b` and `y = divGfortran z a` are finite, and `a`
 is finite and non-zero, then
-`‖b - ∑ xᵢ yᵢ - a y‖ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`,
-where `ε = 2 ^ (-22)`, `δ = 2 ^ (-148) ‖a‖`, `C = ‖b‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`, `pᵢ = (xᵢ, yᵢ)`,
-`‖z‖ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and `η = 2 ^ (-150)`. -/
+`‖b - ∑ xᵢ yᵢ - a y‖₁ ≤ (1 + ε) (2 ((1 + u) ^ (n + 2) - 1) C + 4 (1 + u) ^ (n + 1) n η) + ε C + δ`,
+where `ε = 2 ^ (-22)`, `δ = 2 ^ (-148) ‖a‖₁`, `C = ‖b‖₁ + ∑ ‖xᵢ‖₁ ‖yᵢ‖₁`, `pᵢ = (xᵢ, yᵢ)`,
+`‖z‖₁ = |z.re| + |z.im|`, `n` is the number of terms, `u = 2 ^ (-24)` and `η = 2 ^ (-150)`. -/
 theorem abs_trsv_divGfortran_residual_le (b a : ComplexFloat32)
     (ps : List (ComplexFloat32 × ComplexFloat32))
     (h : (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t - mulTextbook p.1 p.2)
@@ -241,21 +241,16 @@ theorem abs_trsv_divGfortran_residual_le (b a : ComplexFloat32)
     (ha : a.isFinite) (ha0 : a.re.toReal ≠ 0 ∨ a.im.toReal ≠ 0)
     (hy : (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
       t - mulTextbook p.1 p.2) b) a).isFinite) :
-    |(b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+    ‖b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
         p.1.toComplex * p.2.toComplex).sum - a.toComplex *
           (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-            t - mulTextbook p.1 p.2) b) a).toComplex).re| +
-      |(b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum - a.toComplex *
-          (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-            t - mulTextbook p.1 p.2) b) a).toComplex).im| ≤
+            t - mulTextbook p.1 p.2) b) a).toComplex‖₁ ≤
       (1 + 2 ^ (-22 : Int)) * (2 * ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) *
-          (|b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+          (‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
           4 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int)) +
-        2 ^ (-22 : Int) * (|b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
-        2 ^ (-148 : Int) * (|a.re.toReal| + |a.im.toReal|) := by
+        2 ^ (-22 : Int) * (‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+            ‖p.1‖₁ * ‖p.2‖₁).sum) +
+        2 ^ (-148 : Int) * ‖a‖₁ := by
   refine abs_trsv_residual_le b a _ ps (by positivity) h ?_
   have := abs_divGfortran_residual_le _ a ha ha0 hy
   simp only [toComplex_re, toComplex_im] at this ⊢
@@ -263,7 +258,7 @@ theorem abs_trsv_divGfortran_residual_le (b a : ComplexFloat32)
 
 /-- One element of complex `trsm` with the right-hand side scaled first and a non-unit diagonal,
 as the reference BLAS computes it, dividing by the diagonal element `a` with `divGfortran`:
-the bound of `abs_trsm_residual_le` with `ε = 2 ^ (-22)` and `δ = 2 ^ (-148) ‖a‖`. -/
+the bound of `abs_trsm_residual_le` with `ε = 2 ^ (-22)` and `δ = 2 ^ (-148) ‖a‖₁`. -/
 theorem abs_trsm_divGfortran_residual_le (α b a : ComplexFloat32)
     (ps : List (ComplexFloat32 × ComplexFloat32))
     (h : (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t - mulTextbook p.1 p.2)
@@ -271,23 +266,19 @@ theorem abs_trsm_divGfortran_residual_le (α b a : ComplexFloat32)
     (ha : a.isFinite) (ha0 : a.re.toReal ≠ 0 ∨ a.im.toReal ≠ 0)
     (hy : (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
       t - mulTextbook p.1 p.2) (mulTextbook α b)) a).isFinite) :
-    |(α.toComplex * b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+    ‖α.toComplex * b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
         p.1.toComplex * p.2.toComplex).sum - a.toComplex *
           (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-            t - mulTextbook p.1 p.2) (mulTextbook α b)) a).toComplex).re| +
-      |(α.toComplex * b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum - a.toComplex *
-          (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-            t - mulTextbook p.1 p.2) (mulTextbook α b)) a).toComplex).im| ≤
+            t - mulTextbook p.1 p.2) (mulTextbook α b)) a).toComplex‖₁ ≤
       (1 + 2 ^ (-22 : Int)) * (2 * ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 4) - 1) *
-          ((|α.re.toReal| + |α.im.toReal|) * (|b.re.toReal| + |b.im.toReal|) + (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+          (‖α‖₁ * ‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+            ‖p.1‖₁ * ‖p.2‖₁).sum) +
           4 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 3) * (ps.length + 2) * 2 ^ (-150 : Int)) +
         2 ^ (-22 : Int) * ((1 + 2 ^ (-24 : Int)) ^ 2 *
-            ((|α.re.toReal| + |α.im.toReal|) * (|b.re.toReal| + |b.im.toReal|) + (ps.map fun p =>
-              (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+            (‖α‖₁ * ‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+              ‖p.1‖₁ * ‖p.2‖₁).sum) +
           4 * (1 + 2 ^ (-24 : Int)) * 2 ^ (-150 : Int)) +
-        2 ^ (-148 : Int) * (|a.re.toReal| + |a.im.toReal|) := by
+        2 ^ (-148 : Int) * ‖a‖₁ := by
   refine abs_trsm_residual_le α b a _ ps (by positivity) h ?_
   have := abs_divGfortran_residual_le _ a ha ha0 hy
   simp only [toComplex_re, toComplex_im] at this ⊢
@@ -296,7 +287,7 @@ theorem abs_trsm_divGfortran_residual_le (α b a : ComplexFloat32)
 /-- One element of complex `trsm` with the solution scaled last and a non-unit diagonal, as the
 reference BLAS computes it, dividing by the diagonal element `a` with `divGfortran` and
 then multiplying by `α`: the bound of `abs_trsmRightT_residual_le` with `ε = 2 ^ (-22)` and
-`δ = 2 ^ (-148) ‖a‖`. -/
+`δ = 2 ^ (-148) ‖a‖₁`. -/
 theorem abs_trsmRightT_divGfortran_residual_le (α b a : ComplexFloat32)
     (ps : List (ComplexFloat32 × ComplexFloat32))
     (h : (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) => t - mulTextbook p.1 p.2)
@@ -304,25 +295,21 @@ theorem abs_trsmRightT_divGfortran_residual_le (α b a : ComplexFloat32)
     (ha : a.isFinite) (ha0 : a.re.toReal ≠ 0 ∨ a.im.toReal ≠ 0)
     (hy : (mulTextbook α (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
       t - mulTextbook p.1 p.2) b) a)).isFinite) :
-    |(α.toComplex * (b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+    ‖α.toComplex * (b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
         p.1.toComplex * p.2.toComplex).sum) - a.toComplex *
           (mulTextbook α (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-            t - mulTextbook p.1 p.2) b) a)).toComplex).re| +
-      |(α.toComplex * (b.toComplex - (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
-        p.1.toComplex * p.2.toComplex).sum) - a.toComplex *
-          (mulTextbook α (divGfortran (ps.foldl (fun t (p : ComplexFloat32 × ComplexFloat32) =>
-            t - mulTextbook p.1 p.2) b) a)).toComplex).im| ≤
-      (|α.re.toReal| + |α.im.toReal|) * ((2 * (1 + 2 ^ (-24 : Int)) ^ 2 - 1) *
+            t - mulTextbook p.1 p.2) b) a)).toComplex‖₁ ≤
+      ‖α‖₁ * ((2 * (1 + 2 ^ (-24 : Int)) ^ 2 - 1) *
           ((1 + 2 ^ (-22 : Int)) * (2 * ((1 + 2 ^ (-24 : Int)) ^ (ps.length + 2) - 1) *
-              (|b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-                (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
+              (‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) => ‖p.1‖₁ * ‖p.2‖₁).sum) +
               4 * (1 + 2 ^ (-24 : Int)) ^ (ps.length + 1) * ps.length * 2 ^ (-150 : Int)) +
-            2 ^ (-22 : Int) * (|b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-              (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum) +
-            2 ^ (-148 : Int) * (|a.re.toReal| + |a.im.toReal|)) +
-          2 * ((1 + 2 ^ (-24 : Int)) ^ 2 - 1) * (|b.re.toReal| + |b.im.toReal| + (ps.map fun p =>
-            (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum)) +
-        4 * (1 + 2 ^ (-24 : Int)) * (|a.re.toReal| + |a.im.toReal|) * 2 ^ (-150 : Int) := by
+            2 ^ (-22 : Int) * (‖b‖₁ + (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+              ‖p.1‖₁ * ‖p.2‖₁).sum) +
+            2 ^ (-148 : Int) * ‖a‖₁) +
+          2 * ((1 + 2 ^ (-24 : Int)) ^ 2 - 1) * (‖b‖₁ +
+              (ps.map fun (p : ComplexFloat32 × ComplexFloat32) =>
+            ‖p.1‖₁ * ‖p.2‖₁).sum)) +
+        4 * (1 + 2 ^ (-24 : Int)) * ‖a‖₁ * 2 ^ (-150 : Int) := by
   have hq := (abs_mulTextbook_sub_le α _ hy).2.1
   refine abs_trsmRightT_residual_le α b a _ ps (by positivity) h ?_ hy
   have := abs_divGfortran_residual_le _ a ha ha0 hq

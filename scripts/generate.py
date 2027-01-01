@@ -49,6 +49,7 @@ def translate(text: str, src: str) -> str:
         text = text.replace(name, f"\0{i}\0")
     text = re.sub(r"\bFloat\b", "Float32", text)
     text = re.sub(r"\bComplexFloat\b", "ComplexFloat32", text)
+    text = re.sub(r"\bnorm1ComplexFloat\b", "norm1ComplexFloat32", text)
     text = re.sub(r"\bBridgeFloat\.Scalar\b", "BridgeFloat.Scalar32", text)
     text = re.sub(r"\bBridgeFloat\.Sum\b", "BridgeFloat.Sum32", text)
     text = re.sub(r"\bBridgeFloat\.ComplexSum\b", "BridgeFloat.ComplexSum32", text)
