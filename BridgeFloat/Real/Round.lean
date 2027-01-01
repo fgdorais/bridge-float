@@ -4,8 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import BridgeFloat.Model.Pack
-public import BridgeFloat.Model.Round
+public import Batteries.Data.Float.Lemmas
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.Order.Field.Power
 import Mathlib.Tactic.FieldSimp

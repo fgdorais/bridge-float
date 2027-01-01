@@ -210,27 +210,4 @@ theorem mul_error (spec : Format) (a b : UnpackedFloat) (ha : Canonical spec a)
       rw [hv] at err
       exact err.imp id And.left
 
-/-- A finite unpacked float in canonical form survives packing and unpacking. -/
-theorem unpack_pack_of_isFinite (spec : Format) (r : UnpackedFloat) (hc : Canonical spec r)
-    (hf : (unpack spec (pack spec r)).isFinite) : unpack spec (pack spec r) = r := by
-  cases r with
-  | notANumber => simp [unpack_pack_notANumber, isFinite] at hf
-  | infinity s => simp [unpack_pack_infinity, isFinite] at hf
-  | zero s => exact unpack_pack_zero spec s
-  | finite s m e hm =>
-    by_cases ho : 2 ^ spec.exponentBits ≤
-        (e + spec.exponentBias + spec.mantissaBitsWithoutImplicit).toNat + 1
-    · simp [unpack_pack_overflow spec s m e hm ho, isFinite] at hf
-    · exact unpack_pack_finite spec s m e hm hc ho
-
-/-- Packing and unpacking keep infinities and `NaN`, so a finite result comes from a finite
-float. -/
-theorem isFinite_of_unpack_pack (spec : Format) (r : UnpackedFloat)
-    (hf : (unpack spec (pack spec r)).isFinite) : r.isFinite := by
-  cases r with
-  | notANumber => simp [unpack_pack_notANumber, isFinite] at hf
-  | infinity s => simp [unpack_pack_infinity, isFinite] at hf
-  | zero s => rfl
-  | finite s m e hm => rfl
-
 end Float.Model.UnpackedFloat

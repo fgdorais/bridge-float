@@ -8,8 +8,6 @@ public import BridgeFloat.ComplexFloat
 public import BridgeFloat.ComplexFloat32
 public import BridgeFloat.Float
 public import BridgeFloat.Float32
-public import BridgeFloat.Model.Pack
-public import BridgeFloat.Model.Round
 public import BridgeFloat.Real.Compare
 public import BridgeFloat.Real.DivSqrt
 public import BridgeFloat.Real.Exact

@@ -47,16 +47,6 @@ noncomputable def toReal (x : Float) : ℝ := x.toModel.unpack.toReal
 theorem toReal_eq_toReal_unpack (x : Float) : x.toReal = x.toModel.unpack.toReal := by
   simp only [toReal]
 
-/-- The unpacked model of a `Float` is in canonical form. -/
-theorem canonical_toModel_unpack (x : Float) : Canonical .binary64 x.toModel.unpack :=
-  UnpackedFloat.canonical_unpack _ _
-
-/-- Unpacking a packed model is `UnpackedFloat.unpack` of `UnpackedFloat.pack`. -/
-theorem toModel_unpack_pack (f : UnpackedFloat) :
-    (Float.Model.pack f).unpack =
-      UnpackedFloat.unpack .binary64 (UnpackedFloat.pack .binary64 f) := by
-  simp [Float.Model.pack, Float.Model.unpack]
-
 /-- If `x + y` is finite, so are `x` and `y`, and the sum has relative error at most `2 ^ (-53)`. -/
 theorem abs_toReal_add_sub_le (x y : Float) (h : (x + y).isFinite) :
     x.isFinite ∧ y.isFinite ∧
@@ -213,31 +203,9 @@ theorem toReal_neg (x : Float) : (-x).toReal = -x.toReal := by
   show (-x.toModel).unpack.toReal = _
   rw [Float.Model.unpack_neg, UnpackedFloat.toReal_neg]; rfl
 
-/-- Negation keeps finiteness. -/
-theorem isFinite_neg (x : Float) : (-x).isFinite = x.isFinite := by
-  show (-x.toModel).unpack.isFinite = _
-  rw [Float.Model.unpack_neg, UnpackedFloat.isFinite_neg]; rfl
-
-/-- The model of `abs x` is the absolute value of the model of `x`. -/
-theorem toModel_unpack_abs (x : Float) : x.abs.toModel.unpack = x.toModel.unpack.abs := by
-  show (Float.Model.pack x.toModel.unpack.abs).unpack = _
-  have h1 := Float.Model.unpack_pack_unpack x.toModel
-  have h2 := Float.Model.unpack_pack_neg_unpack x.toModel
-  generalize x.toModel.unpack = u at h1 h2
-  cases u with
-  | notANumber => exact h1
-  | infinity s => cases s with | negative => exact h2 | positive => exact h1
-  | zero s => cases s with | negative => exact h2 | positive => exact h1
-  | finite s m e hm => cases s with | negative => exact h2 | positive => exact h1
-
 /-- The absolute value is exact. -/
 theorem toReal_abs (x : Float) : x.abs.toReal = |x.toReal| := by
   simp only [toReal, toModel_unpack_abs, UnpackedFloat.toReal_abs]
-
-/-- The absolute value keeps finiteness. -/
-theorem isFinite_abs (x : Float) : x.abs.isFinite = x.isFinite := by
-  show x.abs.toModel.unpack.isFinite = x.toModel.unpack.isFinite
-  rw [toModel_unpack_abs, UnpackedFloat.isFinite_abs]
 
 /-- If `x * y` is finite, its value is that of the unpacked product. -/
 theorem toReal_mul_eq_toReal_mul_unpack {x y : Float} (h : (x * y).isFinite) :
@@ -339,21 +307,9 @@ theorem toReal_zero : (0 : Float).toReal = 0 := by
   show UnpackedFloat.toReal (.zero .positive) = 0
   rfl
 
-/-- `0` is finite. -/
-theorem isFinite_zero : (0 : Float).isFinite = true := by
-  show UnpackedFloat.isFinite (.zero .positive) = true
-  rfl
-
 /-- A finite float is `== 0` exactly when its value is `0`. -/
 theorem beq_zero_iff {x : Float} (hx : x.isFinite) : (x == 0) = true ↔ x.toReal = 0 := by
   rw [beq_iff_toReal_eq hx isFinite_zero, toReal_zero]
-
-/-- A float is finite exactly when it is neither `NaN` nor infinite. -/
-theorem isFinite_iff (x : Float) : x.isFinite = true ↔ x.isNaN = false ∧ x.isInf = false := by
-  show x.toModel.unpack.isFinite = true ↔
-    x.toModel.unpack.isNaN = false ∧ x.toModel.unpack.isInf = false
-  cases x.toModel.unpack <;>
-    simp [UnpackedFloat.isFinite, UnpackedFloat.isNaN, UnpackedFloat.isInf]
 
 /-- On finite floats, `maximum` is the maximum of the real values. -/
 theorem toReal_maximum {x y : Float} (hx : x.isFinite) (hy : y.isFinite) :
