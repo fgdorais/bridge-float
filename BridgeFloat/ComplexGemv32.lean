@@ -204,17 +204,6 @@ theorem abs_mulTextbook_mulTextbook_sub_le (α x a : ComplexFloat32)
       (ar * xr - ai * xi) * br - (ar * xi + ai * xr) * bi by ring] at this
   · exact @fin bi br c₂ (add_comm _ _) hc₂
 
-/-- The parts of a product of complex numbers are bounded by the sums of the absolute values of
-the parts of the factors. -/
-theorem _root_.BridgeFloat.abs_re_add_abs_im_mul_le (z w : ℂ) :
-    |(z * w).re| + |(z * w).im| ≤ (|z.re| + |z.im|) * (|w.re| + |w.im|) := by
-  simp only [Complex.mul_re, Complex.mul_im]
-  have := abs_sub (z.re * w.re) (z.im * w.im)
-  have := abs_add_le (z.re * w.re) (z.im * w.im)
-  have := abs_add_le (z.re * w.im) (z.im * w.re)
-  simp only [abs_mul] at *
-  nlinarith [abs_nonneg z.re, abs_nonneg z.im, abs_nonneg w.re, abs_nonneg w.im]
-
 /-- One element of complex `gemv` without transpose: if
 `ps.foldl (fun t p => t + mulTextbook (mulTextbook α p.1) p.2) s` is finite, each part is within
 `((1 + u) ^ (n + 6) - 1) (|s| + ‖α‖ ∑ ‖xᵢ‖ ‖aᵢ‖) + 2 (1 + u) ^ (n + 5) η ∑ ‖aᵢ‖ +

@@ -68,32 +68,6 @@ theorem abs_mulTextbook_sub_le_sum_norm (z w : ComplexFloat) (h : (mulTextbook z
   generalize (2 : ℝ) ^ (-1075 : Int) = η at *
   linarith
 
-/-- The difference `z - ∑ xᵢ yᵢ` has norm at most `‖z‖ + ∑ ‖xᵢ‖ ‖yᵢ‖`, where
-`‖z‖ = |z.re| + |z.im|`. -/
-theorem abs_sub_sum_le (z : ℂ) (ps : List (ComplexFloat × ComplexFloat)) :
-    |(z - (ps.map fun (p : ComplexFloat × ComplexFloat) =>
-        p.1.toComplex * p.2.toComplex).sum).re| +
-      |(z - (ps.map fun (p : ComplexFloat × ComplexFloat) =>
-        p.1.toComplex * p.2.toComplex).sum).im| ≤
-      |z.re| + |z.im| + (ps.map fun p =>
-        (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum := by
-  induction ps generalizing z with
-  | nil => simp
-  | cons q l ih =>
-    have k := abs_re_add_abs_im_mul_le q.1.toComplex q.2.toComplex
-    simp only [toComplex_re, toComplex_im] at k
-    have := ih (z - q.1.toComplex * q.2.toComplex)
-    have t := abs_re_add_abs_im_add_le z (-(q.1.toComplex * q.2.toComplex))
-    simp only [Complex.neg_re, Complex.neg_im, abs_neg] at t
-    simp only [List.map_cons, List.sum_cons]
-    rw [show z - (q.1.toComplex * q.2.toComplex +
-        (l.map fun (p : ComplexFloat × ComplexFloat) =>
-      p.1.toComplex * p.2.toComplex).sum) = z - q.1.toComplex * q.2.toComplex -
-        (l.map fun (p : ComplexFloat × ComplexFloat) =>
-          p.1.toComplex * p.2.toComplex).sum by ring]
-    rw [← sub_eq_add_neg] at t
-    linarith
-
 /-- A finite `ps.foldl (fun t p => t - mulTextbook p.1 p.2) s` has a finite start `s`. -/
 theorem isFinite_of_isFinite_foldl_sub_mulTextbook {s : ComplexFloat}
     {ps : List (ComplexFloat × ComplexFloat)}

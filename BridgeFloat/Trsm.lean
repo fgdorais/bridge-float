@@ -44,16 +44,6 @@ namespace Float
 
 open BridgeFloat
 
-/-- The sum of the products is at most the sum of their absolute values. -/
-theorem abs_sum_map_mul_le (ps : List (Float × Float)) :
-    |(ps.map fun p => p.1.toReal * p.2.toReal).sum| ≤
-      (ps.map fun p => |p.1.toReal * p.2.toReal|).sum := by
-  induction ps with
-  | nil => simp
-  | cons q l ih =>
-    simp only [List.map_cons, List.sum_cons]
-    exact (abs_add_le _ _).trans (by linarith)
-
 /-- A finite `ps.foldl (fun t p => t - p.1 * p.2) s` has a finite start `s`. -/
 theorem isFinite_of_isFinite_foldl_sub_mul {s : Float} {ps : List (Float × Float)}
     (h : (ps.foldl (fun t p => t - p.1 * p.2) s).isFinite) : s.isFinite := by

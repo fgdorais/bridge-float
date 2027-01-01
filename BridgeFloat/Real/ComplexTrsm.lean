@@ -4,57 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import Mathlib.Basic.Complex.Basic
+public import BridgeFloat.Real.ComplexNorm
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
 /-!
-# The norm `|z.re| + |z.im|`
+# Complex trsm
 
-Lemmas for the norm `‖z‖ = |z.re| + |z.im|` of complex numbers used in the complex error bounds:
-the triangle inequality, and `‖z‖ ‖w‖ ≤ 2 ‖z w‖`.
+Real arithmetic for the error bounds of complex `trsm`, with `α` applied first or last and a unit
+or non-unit diagonal.
 -/
 
 public section
 
 namespace BridgeFloat
-
-/-- The triangle inequality for `|z.re| + |z.im|`. -/
-theorem abs_re_add_abs_im_add_le (z w : ℂ) :
-    |(z + w).re| + |(z + w).im| ≤ (|z.re| + |z.im|) + (|w.re| + |w.im|) := by
-  simp only [Complex.add_re, Complex.add_im]
-  have := abs_add_le z.re w.re
-  have := abs_add_le z.im w.im
-  linarith
-
-/-- The norm `|z.re| + |z.im|` of a product is at least half the product of the norms. -/
-theorem abs_re_add_abs_im_mul_le_two_mul (z w : ℂ) :
-    (|z.re| + |z.im|) * (|w.re| + |w.im|) ≤ 2 * (|(z * w).re| + |(z * w).im|) := by
-  have h0 : 0 ≤ (|z.re| + |z.im|) * (|w.re| + |w.im|) := by positivity
-  have h1 : 0 ≤ 2 * (|(z * w).re| + |(z * w).im|) := by positivity
-  refine (sq_le_sq₀ h0 h1).1 ?_
-  · simp only [Complex.mul_re, Complex.mul_im]
-    have e1 : (|z.re| + |z.im|) ^ 2 ≤ 2 * (z.re ^ 2 + z.im ^ 2) := by
-      nlinarith [sq_nonneg (|z.re| - |z.im|), sq_abs z.re, sq_abs z.im]
-    have e2 : (|w.re| + |w.im|) ^ 2 ≤ 2 * (w.re ^ 2 + w.im ^ 2) := by
-      nlinarith [sq_nonneg (|w.re| - |w.im|), sq_abs w.re, sq_abs w.im]
-    have e3 : (z.re ^ 2 + z.im ^ 2) * (w.re ^ 2 + w.im ^ 2) =
-        (z.re * w.re - z.im * w.im) ^ 2 + (z.re * w.im + z.im * w.re) ^ 2 := by ring
-    have e4 : (z.re * w.re - z.im * w.im) ^ 2 + (z.re * w.im + z.im * w.re) ^ 2 ≤
-        (|z.re * w.re - z.im * w.im| + |z.re * w.im + z.im * w.re|) ^ 2 := by
-      nlinarith [sq_abs (z.re * w.re - z.im * w.im), sq_abs (z.re * w.im + z.im * w.re),
-        abs_nonneg (z.re * w.re - z.im * w.im), abs_nonneg (z.re * w.im + z.im * w.re)]
-    have e5 : ((|z.re| + |z.im|) * (|w.re| + |w.im|)) ^ 2 =
-        (|z.re| + |z.im|) ^ 2 * (|w.re| + |w.im|) ^ 2 := by ring
-    rw [e5]
-    calc (|z.re| + |z.im|) ^ 2 * (|w.re| + |w.im|) ^ 2
-        ≤ (2 * (z.re ^ 2 + z.im ^ 2)) * (2 * (w.re ^ 2 + w.im ^ 2)) :=
-          mul_le_mul e1 e2 (by positivity) (by positivity)
-      _ = 4 * ((z.re * w.re - z.im * w.im) ^ 2 + (z.re * w.im + z.im * w.re) ^ 2) := by
-          rw [← e3]; ring
-      _ ≤ 4 * (|z.re * w.re - z.im * w.im| + |z.re * w.im + z.im * w.re|) ^ 2 := by linarith
-      _ = _ := by ring
 
 /-- The arithmetic of complex `trsm` with `α` applied first and a unit diagonal. -/
 theorem trsm_unit_bound {D A E Ns Np M S G G₁ G₂ Gp n η : ℝ} (hD : D ≤ A + E)

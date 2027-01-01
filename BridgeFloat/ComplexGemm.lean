@@ -35,27 +35,6 @@ namespace ComplexFloat
 
 open BridgeFloat
 
-/-- The sum of the absolute values of the parts of a sum of complex products is at most the sum
-of `‖aᵢ‖ ‖bᵢ‖`, where `‖z‖ = |z.re| + |z.im|`. -/
-theorem abs_re_add_abs_im_sum_le (ps : List (ComplexFloat × ComplexFloat)) :
-    |(ps.map fun (p : ComplexFloat × ComplexFloat) =>
-        p.1.toComplex * p.2.toComplex).sum.re| +
-      |(ps.map fun (p : ComplexFloat × ComplexFloat) =>
-        p.1.toComplex * p.2.toComplex).sum.im| ≤
-      (ps.map fun p =>
-        (|p.1.re.toReal| + |p.1.im.toReal|) * (|p.2.re.toReal| + |p.2.im.toReal|)).sum := by
-  induction ps with
-  | nil => simp
-  | cons q l ih =>
-    simp only [List.map_cons, List.sum_cons, Complex.add_re, Complex.add_im]
-    have := abs_re_add_abs_im_mul_le q.1.toComplex q.2.toComplex
-    simp only [toComplex_re, toComplex_im] at this
-    have := abs_add_le (q.1.toComplex * q.2.toComplex).re
-      (l.map fun (p : ComplexFloat × ComplexFloat) => p.1.toComplex * p.2.toComplex).sum.re
-    have := abs_add_le (q.1.toComplex * q.2.toComplex).im
-      (l.map fun (p : ComplexFloat × ComplexFloat) => p.1.toComplex * p.2.toComplex).sum.im
-    linarith
-
 /-- The parts of the textbook product, as bounds in `‖z‖ ‖w‖`: if `mulTextbook z w` is finite,
 each part is within `((1 + u) ^ 2 - 1) ‖z‖ ‖w‖ + 2 (1 + u) η` of the exact one, and the exact
 part is at most `‖z‖ ‖w‖`, where `‖z‖ = |z.re| + |z.im|`, `u = 2 ^ (-53)` and
