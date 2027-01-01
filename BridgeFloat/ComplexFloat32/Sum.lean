@@ -6,6 +6,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import BridgeFloat.ComplexFloat32.Basic
+public import BridgeFloat.ComplexFloat32.Mul
 public import BridgeFloat.Float32.Sum
 public import BridgeFloat.Real.Complex.Norm
 import Mathlib.Tactic.Linarith
