@@ -17,15 +17,10 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCES = {"Float.lean": "Float32.lean", "Scalar.lean": "Scalar32.lean",
-           "ComplexFloat.lean": "ComplexFloat32.lean", "Sum.lean": "Sum32.lean",
-           "ComplexSum.lean": "ComplexSum32.lean", "Axpy.lean": "Axpy32.lean",
-           "Gemv.lean": "Gemv32.lean",
-           "ComplexGemv.lean": "ComplexGemv32.lean",
-           "Gemm.lean": "Gemm32.lean", "ComplexGemm.lean": "ComplexGemm32.lean",
-           "Trsv.lean": "Trsv32.lean",
-           "ComplexTrsv.lean": "ComplexTrsv32.lean",
-           "Trsm.lean": "Trsm32.lean", "ComplexTrsm.lean": "ComplexTrsm32.lean"}
+SOURCES = {f"{name}.lean": f"{name}32.lean"
+           for name in ["Float", "Scalar", "ComplexFloat", "Sum", "ComplexSum", "Axpy",
+                        "ComplexAxpy", "ComplexMulTextbook", "Gemv", "ComplexGemv", "Gemm",
+                        "ComplexGemm", "Trsv", "ComplexTrsv", "Trsm", "ComplexTrsm"]}
 # Constants of binary64 and binary32, as integer literals:
 # * the precision p (u = 2 ^ -p), the stored mantissa bits p - 1, and p + 1;
 # * η = 2 ^ (minExponent - 1), the smallest subnormal and normal numbers, 2 ^ (minExponent - 6);
@@ -41,7 +36,7 @@ CONSTANTS = {"53": "24", "52": "23", "54": "25",
              "500": "50", "507": "59", "600": "90"}
 SHARED = ["open Float.Model ", "Float.Model.UnpackedFloat", "Float.Model.Format",
           "Batteries.Data.Float."]
-HEADER = "-- This file is generated from BridgeFloat/{src} by scripts/generate.py. Do not edit.\n"
+HEADER = "-- Generated from BridgeFloat/{src} by scripts/generate.py. Do not edit.\n"
 
 
 def translate(text: str, src: str) -> str:
@@ -50,12 +45,9 @@ def translate(text: str, src: str) -> str:
     text = re.sub(r"\bFloat\b", "Float32", text)
     text = re.sub(r"\bComplexFloat\b", "ComplexFloat32", text)
     text = re.sub(r"\bnorm1ComplexFloat\b", "norm1ComplexFloat32", text)
-    text = re.sub(r"\bBridgeFloat\.Scalar\b", "BridgeFloat.Scalar32", text)
-    text = re.sub(r"\bBridgeFloat\.Sum\b", "BridgeFloat.Sum32", text)
-    text = re.sub(r"\bBridgeFloat\.ComplexSum\b", "BridgeFloat.ComplexSum32", text)
-    text = re.sub(r"\bBridgeFloat\.Axpy\b", "BridgeFloat.Axpy32", text)
-    text = re.sub(r"\bBridgeFloat\.(Gemv|ComplexGemv|Gemm|Trsv|Trsm|ComplexTrsv|ComplexTrsm)\b",
-                  r"BridgeFloat.\g<1>32", text)
+    # imports of the other generated modules (`Float` and `ComplexFloat` are renamed above)
+    modules = "|".join(src[:-len(".lean")] for src in SOURCES)
+    text = re.sub(rf"\bBridgeFloat\.({modules})\b(?!32)", r"BridgeFloat.\g<1>32", text)
     text = re.sub(r"\bbinary64\b", "binary32", text)
     text = re.sub(r"\bUInt64\b", "UInt32", text).replace("toUInt64", "toUInt32")
     text = re.sub(r"(?<![\w.])(0x[0-9A-F]+|\d+)\b",

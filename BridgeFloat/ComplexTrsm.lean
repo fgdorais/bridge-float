@@ -47,25 +47,6 @@ namespace ComplexFloat
 
 open BridgeFloat
 
-/-- If the textbook product of `z` and `w` is finite, so are `z` and `w`, and it is within
-`((1 + u) ^ 2 - 1) ‖z‖₁ ‖w‖₁ + 4 (1 + u) η` of `z w`, where `‖z‖₁ = |z.re| + |z.im|`,
-`u = 2 ^ (-53)` and `η = 2 ^ (-1075)`. -/
-theorem abs_mulTextbook_sub_le_sum_norm (z w : ComplexFloat) (h : (mulTextbook z w).isFinite) :
-    z.isFinite ∧ w.isFinite ∧
-    ‖(mulTextbook z w).toComplex - z.toComplex * w.toComplex‖₁ ≤ ((1 + 2 ^ (-53 : Int)) ^ 2 - 1) *
-          (‖z‖₁ * ‖w‖₁) +
-        4 * (1 + 2 ^ (-53 : Int)) * 2 ^ (-1075 : Int) := by
-  obtain ⟨hz, hw, k₁, k₂⟩ := abs_mulTextbook_sub_le z w h
-  refine ⟨hz, hw, ?_⟩
-  have e : ‖z‖₁ * ‖w‖₁ =
-      (|z.re.toReal * w.re.toReal| + |z.im.toReal * w.im.toReal|) +
-        (|z.re.toReal * w.im.toReal| + |z.im.toReal * w.re.toReal|) := by
-    simp only [abs_mul]; ring
-  rw [e, Complex.sub_re, Complex.sub_im, toComplex_re, toComplex_im]
-  generalize (1 + (2 : ℝ) ^ (-53 : Int)) = G at *
-  generalize (2 : ℝ) ^ (-1075 : Int) = η at *
-  linarith
-
 /-- A finite `ps.foldl (fun t p => t - mulTextbook p.1 p.2) s` has a finite start `s`. -/
 theorem isFinite_of_isFinite_foldl_sub_mulTextbook {s : ComplexFloat}
     {ps : List (ComplexFloat × ComplexFloat)}

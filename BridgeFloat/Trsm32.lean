@@ -2,7 +2,7 @@
 Copyright © 2026 François G. Dorais. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
--- This file is generated from BridgeFloat/Trsm.lean by scripts/generate.py. Do not edit.
+-- Generated from BridgeFloat/Trsm.lean by scripts/generate.py. Do not edit.
 module
 
 public import BridgeFloat.Trsv32
