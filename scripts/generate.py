@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate the Float32 files from their Float sources.
 
-`BridgeFloat/Float.lean`, `BridgeFloat/Scalar.lean` and `BridgeFloat/ComplexFloat.lean` are the
-sources; this script rewrites them into `BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`
-and `BridgeFloat/ComplexFloat32.lean`: the type names, the format `binary64`, the bit-pattern type
-`UInt64` and the format's constants (see `CONSTANTS`). Names shared by both types are kept: the
-model namespaces `Float.Model.UnpackedFloat` and `Float.Model.Format`, `open Float.Model` and the
-Batteries modules `Batteries.Data.Float.*`.
+The files in `BridgeFloat/Float64/` and `BridgeFloat/ComplexFloat64/` listed in `SOURCES` are the
+sources; this script rewrites them into the files of the same name in `BridgeFloat/Float32/` and
+`BridgeFloat/ComplexFloat32/`: the type names, the module paths, the format `binary64`, the
+bit-pattern type `UInt64` and the format's constants (see `CONSTANTS`). Names shared by both
+types are kept: the model namespaces `Float.Model.UnpackedFloat` and `Float.Model.Format`,
+`open Float.Model` and the Batteries modules `Batteries.Data.Float.*`.
 
 Usage: python3 scripts/generate.py [--check]
 
@@ -17,10 +17,13 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCES = {f"{name}.lean": f"{name}32.lean"
-           for name in ["Float", "Scalar", "ComplexFloat", "Sum", "ComplexSum", "Axpy",
-                        "ComplexAxpy", "ComplexMulTextbook", "Gemv", "ComplexGemv", "Gemm",
-                        "ComplexGemm", "Trsv", "ComplexTrsv", "Trsm", "ComplexTrsm"]}
+SOURCES = {f"{src}/{name}.lean": f"{dst}/{name}.lean"
+           for src, dst, names in [
+               ("Float64", "Float32", ["Basic", "Scalar", "Sum", "Axpy", "Gemv", "Gemm", "Trsv",
+                                       "Trsm"]),
+               ("ComplexFloat64", "ComplexFloat32", ["Basic", "Sum", "MulTextbook", "Axpy", "Gemv",
+                                                     "Gemm", "Trsv", "Trsm"])]
+           for name in names}
 # Constants of binary64 and binary32, as integer literals:
 # * the precision p (u = 2 ^ -p), the stored mantissa bits p - 1, and p + 1;
 # * η = 2 ^ (minExponent - 1), the smallest subnormal and normal numbers, 2 ^ (minExponent - 6);
@@ -45,9 +48,8 @@ def translate(text: str, src: str) -> str:
     text = re.sub(r"\bFloat\b", "Float32", text)
     text = re.sub(r"\bComplexFloat\b", "ComplexFloat32", text)
     text = re.sub(r"\bnorm1ComplexFloat\b", "norm1ComplexFloat32", text)
-    # imports of the other generated modules (`Float` and `ComplexFloat` are renamed above)
-    modules = "|".join(src[:-len(".lean")] for src in SOURCES)
-    text = re.sub(rf"\bBridgeFloat\.({modules})\b(?!32)", r"BridgeFloat.\g<1>32", text)
+    # imports of the other generated modules
+    text = re.sub(r"\bBridgeFloat\.(Complex)?Float64\.", r"BridgeFloat.\g<1>Float32.", text)
     text = re.sub(r"\bbinary64\b", "binary32", text)
     text = re.sub(r"\bUInt64\b", "UInt32", text).replace("toUInt64", "toUInt32")
     text = re.sub(r"(?<![\w.])(0x[0-9A-F]+|\d+)\b",
@@ -64,7 +66,7 @@ def main() -> int:
     stale = False
     for src, dst in SOURCES.items():
         text = translate((ROOT / "BridgeFloat" / src).read_text(), src)
-        leftover = re.findall(r"binary64|\bFloat64\b", text)
+        leftover = re.findall(r"binary64|\bFloat64\b", text.replace(HEADER.format(src=src), ""))
         if leftover:
             print(f"{dst}: untranslated {sorted(set(leftover))}")
             return 1

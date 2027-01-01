@@ -99,13 +99,11 @@ models. This library proves, from the models themselves:
   logical model for them, and `ComplexFloat32.divGfortran` uses them. Until a release of core has
   that model, the `Float32` division results are about these copies, not core's conversions.
 
-`BridgeFloat/Float32.lean`, `BridgeFloat/Scalar32.lean`, `BridgeFloat/ComplexFloat32.lean`,
-`BridgeFloat/Sum32.lean`, `BridgeFloat/ComplexSum32.lean`, `BridgeFloat/Axpy32.lean`,
-`BridgeFloat/Gemv32.lean`, `BridgeFloat/ComplexGemv32.lean`, `BridgeFloat/Gemm32.lean`,
-`BridgeFloat/ComplexGemm32.lean`, `BridgeFloat/Trsv32.lean`, `BridgeFloat/ComplexTrsv32.lean`,
-`BridgeFloat/Trsm32.lean` and `BridgeFloat/ComplexTrsm32.lean` are generated from the files of the
-same name without `32` by `python3 scripts/generate.py`; edit the `Float` files and rerun the
-script.
+The files in `BridgeFloat/Float32/` and `BridgeFloat/ComplexFloat32/` are generated from the
+files of the same name in `BridgeFloat/Float64/` and `BridgeFloat/ComplexFloat64/` by
+`python3 scripts/generate.py`; edit the 64-bit files and rerun the script. The exceptions are
+written by hand: `Float32/Convert.lean`, and `ComplexFloat32/DivGfortran.lean` and
+`ComplexFloat32/SolveGfortran.lean`, since `__divsc3` computes differently from `__divdc3`.
 
 As for every proof about `Float`, the compiled code is trusted to agree with the model.
 
